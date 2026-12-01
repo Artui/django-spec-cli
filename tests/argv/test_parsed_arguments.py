@@ -144,6 +144,16 @@ def test_json_text_that_does_not_parse_names_the_option_and_the_json_error() -> 
         parsed(JSON, ["--address", "city=x"])
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["1" * 5000, "[" * 100000, "[NaN]", '{"x": -Infinity}'],
+    ids=["too-many-digits", "too-deep", "nan", "infinity"],
+)
+def test_text_a_json_wire_would_refuse_is_refused_naming_the_option(text: str) -> None:
+    with pytest.raises(ValueError, match=r"^--meta takes JSON text: "):
+        parsed(JSON, ["--meta", text])
+
+
 def test_a_json_value_reaches_the_shape_check_as_a_json_caller_s_does() -> None:
     raw = parsed(JSON, ["--address", "{}"])
     with pytest.raises(InvalidArguments) as from_argv:

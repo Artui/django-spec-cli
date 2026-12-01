@@ -140,6 +140,7 @@ class SpecCommand(BaseCommand):
     _entries: dict[str, RegisteredSpec]
     _refused_by_declaration: dict[str, ImproperlyConfigured]
     _files: dict[str, FilePresenter]
+    _subparsers: dict[str, CommandParser]
 
     def create_parser(self, prog_name: str, subcommand: str, **kwargs: Any) -> CommandParser:
         """Django's parser, with this command's options added and no option read by its prefix."""
@@ -195,6 +196,7 @@ class SpecCommand(BaseCommand):
         )
         self._entries = {}
         self._files = {}
+        self._subparsers = {}
         for entry in registry:
             name = entry.name.replace("_", "-")
             if name in self._entries:
@@ -224,6 +226,7 @@ class SpecCommand(BaseCommand):
                 epilog=_unsendable(parameters),
                 allow_abbrev=False,
             )
+            self._subparsers[name] = subparser
             subparser.add_argument(
                 "--as-user",
                 dest="as_user",
@@ -311,7 +314,7 @@ class SpecCommand(BaseCommand):
         try:
             raw = parsed_arguments(argparse.Namespace(**options), parameters)
         except ValueError as error:
-            self._parser.error(str(error))
+            self._subparsers[name].error(str(error))
         takes_json = {d.name for d in describe_parameters(parameters) if d.json}
         flat = Parameters.of(*(p for p in parameters if p.name not in takes_json))
         stdout = cast("TextIO", self.stdout)

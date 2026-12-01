@@ -63,9 +63,14 @@ def test_the_page_shows_runs_of_every_outcome_it_documents() -> None:
 @pytest.mark.parametrize(("argv", "printed", "status"), RUNS, ids=[r[0] for r in RUNS])
 @pytest.mark.usefixtures("world")
 def test_a_run_prints_and_exits_as_the_page_shows(
-    capsys: pytest.CaptureFixture[str], argv: str, printed: list[str], status: int
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    argv: str,
+    printed: list[str],
+    status: int,
 ) -> None:
     # A page run changes the world only when shown succeeding, so each earlier write runs first.
+    monkeypatch.setenv("COLUMNS", "80")
     for earlier, _, earlier_status in RUNS[: RUNS.index((argv, printed, status))]:
         if earlier_status == 0 and earlier.startswith("rename-note"):
             _run_from_argv(earlier)

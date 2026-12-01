@@ -85,13 +85,21 @@ equals sign: `--tag=-x`.
 A parameter no flat string spells, an object or an array of objects or of
 arrays, takes the same option holding JSON text, the value a JSON caller sends:
 
-```
-manage.py orders ship --as-user 7 --address '{"city": "Oslo", "zip": "0150"}'
-manage.py orders import-rows --as-user 7 --items '[{"sku": "a"}, {"sku": "b"}]'
+```console
+$ python manage.py notes add-notes --as-user 1 --items '[{"title": "Milk"}, {"title": "Eggs"}]'
+"Milk"
+"Eggs"
+$ python manage.py notes add-notes --as-user 1 --items '[{"title": "Milk"}'
+usage: manage.py notes add-notes [-h] --as-user USER [--json | --table]
+                                 [--items JSON]
+manage.py notes add-notes: error: --items takes JSON text: Expecting ',' delimiter: line 1 column 19 (char 18)
+$ echo $?
+2
 ```
 
 A `many` spec's rows travel this way, under its `many_argument` (`--items` by
-default). The text is decoded with `json.loads` and handed to the Validator as
+default), as `add-notes`'s do: the spec is `many=True` over the `Rename`
+Validator. The text is decoded with `json.loads` and handed to the Validator as
 it is, without `coerce_flat`, so `"3"` stays a string inside it, as it would
 off a JSON wire. `--help` shows the option as `--address JSON (a JSON object)`;
 it is `(required)` as any other option is, and leaving it out is refused by

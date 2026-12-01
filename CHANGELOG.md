@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameter and names it under the fields as before.
 - `parsed_arguments` decodes the text of a JSON option, and raises `ValueError` naming
   the option for text that is not JSON. A value set by `call_command` that is not a
-  string, such as `address={"city": "x"}`, is handed on as it is, so it now reaches the
+  string, such as `spec_arg__address={"city": "x"}`, is handed on as it is, so it now reaches the
   Validator rather than `coerce_flat`'s nested-parameter refusal.
 - A JSON parameter's option meets the same checks as a flat one's, so an object
   parameter named like an option the command owns (`json`, `settings`), or colliding

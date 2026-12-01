@@ -60,6 +60,11 @@ def parsed_arguments(namespace: argparse.Namespace, parameters: Parameters) -> d
 
 def _decoded(name: str, text: str) -> Any:
     try:
-        return json.loads(text)
-    except json.JSONDecodeError as error:
+        return json.loads(text, parse_constant=_no_constant)
+    except (ValueError, RecursionError) as error:
         raise ValueError(f"{option_string(name)} takes JSON text: {error}") from error
+
+
+def _no_constant(name: str) -> Any:
+    """Refuse ``NaN`` and ``Infinity``, which Python's decoder reads and JSON does not spell."""
+    raise ValueError(f"{name} is not JSON")
