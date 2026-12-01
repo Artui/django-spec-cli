@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-01
+
 ### Added
 - **An object or array-of-object parameter takes `--<name>` holding JSON text.** A
   parameter no flat string spells (an object, or an array of objects or of arrays) has
@@ -333,7 +335,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `django-service-specs>=0.10.0`, the first kernel release with every name the
   command reads at its root.
 
-[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Artui/django-spec-cli/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/Artui/django-spec-cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Artui/django-spec-cli/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Artui/django-spec-cli/compare/v0.6.0...v0.7.0
