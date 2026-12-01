@@ -71,6 +71,8 @@ def test_a_run_prints_and_exits_as_the_page_shows(
 ) -> None:
     # A page run changes the world only when shown succeeding, so each earlier write runs first.
     monkeypatch.setenv("COLUMNS", "80")
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
     for earlier, _, earlier_status in RUNS[: RUNS.index((argv, printed, status))]:
         if earlier_status == 0 and earlier.startswith("rename-note"):
             _run_from_argv(earlier)
