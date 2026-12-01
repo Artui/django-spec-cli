@@ -34,10 +34,9 @@ class ParameterFields(Vertical):
     ) -> None:
         super().__init__(**kwargs)
         self.bound = dict(bound or {})
-        self.descriptors = tuple(d for d in descriptors if d.argv or d.name in self.bound)
-        self.unsendable = tuple(
-            d.name for d in descriptors if not d.argv and d.name not in self.bound
-        )
+        fielded = {d.name for d in descriptors if d.argv and not d.json} | set(self.bound)
+        self.descriptors = tuple(d for d in descriptors if d.name in fielded)
+        self.unsendable = tuple(d.name for d in descriptors if d.name not in fielded)
         self._toggled: set[str] = set()
 
     def compose(self) -> ComposeResult:

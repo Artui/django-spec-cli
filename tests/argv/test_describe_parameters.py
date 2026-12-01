@@ -11,7 +11,7 @@ from django_service_specs import UNSET, DataclassValidator, Parameter, Parameter
 
 from django_spec_cli.argv.describe_parameters import describe_parameters
 from django_spec_cli.argv.parameter_descriptor import ParameterDescriptor
-from tests.argv.utils import FLAT, UNSENDABLE
+from tests.argv.utils import FILES, FLAT, JSON
 
 
 def describe_one(parameter: Parameter) -> ParameterDescriptor:
@@ -20,7 +20,7 @@ def describe_one(parameter: Parameter) -> ParameterDescriptor:
 
 
 def test_one_descriptor_per_parameter_in_declaration_order() -> None:
-    parameters = FLAT + UNSENDABLE
+    parameters = FLAT + JSON + FILES
     assert [d.name for d in describe_parameters(parameters)] == [p.name for p in parameters]
 
 
@@ -28,11 +28,22 @@ def test_every_parameter_a_command_line_can_send_has_an_option() -> None:
     assert all(d.argv for d in describe_parameters(FLAT))
 
 
-@pytest.mark.parametrize("parameter", list(UNSENDABLE), ids=lambda p: p.name)
-def test_a_parameter_with_no_flat_spelling_has_no_option(parameter: Parameter) -> None:
-    # Nothing a string on a command line can spell, so no option is invented for it.
+def test_a_flat_parameter_takes_no_json() -> None:
+    assert not any(d.json for d in describe_parameters(FLAT))
+
+
+@pytest.mark.parametrize("parameter", list(JSON), ids=lambda p: p.name)
+def test_a_parameter_no_flat_string_spells_has_an_option_taking_json(parameter: Parameter) -> None:
     descriptor = describe_one(parameter)
-    assert descriptor.argv is False
+    assert (descriptor.argv, descriptor.json) == (True, True)
+    assert descriptor.option == "--" + parameter.name
+
+
+@pytest.mark.parametrize("parameter", list(FILES), ids=lambda p: p.name)
+def test_a_file_has_no_option(parameter: Parameter) -> None:
+    # No text on a command line is a file's bytes, so no option is invented for it.
+    descriptor = describe_one(parameter)
+    assert (descriptor.argv, descriptor.json) == (False, False)
     assert descriptor.option is None
 
 

@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **An object or array-of-object parameter takes `--<name>` holding JSON text.** A
+  parameter no flat string spells (an object, or an array of objects or of arrays) has
+  the option a flat one of its name would have, `--address '{"city": "x"}'`, whose text
+  is decoded with `json.loads` and handed to the Validator as it is, without
+  `coerce_flat`. A `many` spec's rows travel this way under its `many_argument`
+  (`--items '[{"title": "a"}]'`), so a `many` spec, and any spec requiring an object, now
+  runs from the command line. `--help` shows `--address JSON (a JSON object)`, marked
+  `(required)` as any other option is; leaving it out is refused by the shape check with
+  exit 3. Text that is not JSON is a usage error (exit 2 from `manage.py`) naming the
+  option and the decoder's message. Flat parameters are parsed exactly as before.
+- `ParameterDescriptor.json`, `True` for a parameter whose option takes JSON text. Such
+  a descriptor now has `argv=True` and an `option`.
+
+### Changed
+- **Only a file, or an array of files, has no option**, and only those are named in a
+  subcommand's "cannot send" epilog. The `--tui` form still has no field for a JSON
+  parameter and names it under the fields as before.
+- `parsed_arguments` decodes the text of a JSON option, and raises `ValueError` naming
+  the option for text that is not JSON. A value set by `call_command` that is not a
+  string, such as `address={"city": "x"}`, is handed on as it is, so it now reaches the
+  Validator rather than `coerce_flat`'s nested-parameter refusal.
+- A JSON parameter's option meets the same checks as a flat one's, so an object
+  parameter named like an option the command owns (`json`, `settings`), or colliding
+  with another parameter's option, is now refused with `ImproperlyConfigured` when the
+  parser is built, and `django_spec_cli.W003` reports the command.
+
 ## [0.8.1] — 2026-11-23
 
 ### Changed

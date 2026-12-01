@@ -12,6 +12,11 @@ def test_the_option_is_the_name_with_dashes() -> None:
     assert ParameterDescriptor(name="due_at", type="string").option == "--due-at"
 
 
+def test_a_json_parameter_s_option_is_the_name_with_dashes() -> None:
+    descriptor = ParameterDescriptor(name="ship_to", type="object", json=True)
+    assert descriptor.option == "--ship-to"
+
+
 def test_a_parameter_with_no_option_has_none() -> None:
     assert ParameterDescriptor(name="meta", type="object", argv=False).option is None
 

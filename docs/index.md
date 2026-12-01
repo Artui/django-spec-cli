@@ -82,6 +82,23 @@ the string typed, and is refused as a query string's would be. A value that
 starts with `-` is read by argparse as an option, so it is attached with an
 equals sign: `--tag=-x`.
 
+A parameter no flat string spells, an object or an array of objects or of
+arrays, takes the same option holding JSON text, the value a JSON caller sends:
+
+```
+manage.py orders ship --as-user 7 --address '{"city": "Oslo", "zip": "0150"}'
+manage.py orders import-rows --as-user 7 --items '[{"sku": "a"}, {"sku": "b"}]'
+```
+
+A `many` spec's rows travel this way, under its `many_argument` (`--items` by
+default). The text is decoded with `json.loads` and handed to the Validator as
+it is, without `coerce_flat`, so `"3"` stays a string inside it, as it would
+off a JSON wire. `--help` shows the option as `--address JSON (a JSON object)`;
+it is `(required)` as any other option is, and leaving it out is refused by
+the shape check. Text that is not JSON is a usage error naming the option and
+the decoder's message: `--address takes JSON text: Expecting value: line 1
+column 1 (char 0)`. Quote the text for the shell.
+
 `manage.py notes --help` lists the subcommands, each with the first paragraph
 of its service's or selector's docstring and whether it reads or writes, or
 its registered name when the function says nothing. `manage.py notes
@@ -102,9 +119,9 @@ Some parameters have no option:
   is annotated to answer, since a value sent for it would be dropped, and a
   `reflected` read named like a seed `pool_seeds` registers, since the seed
   fills it and dispatch refuses an argument of its name.
-- **A parameter with no flat spelling**: an object, an array of objects or of
-  arrays, and a file. The subcommand's help names them. A spec that requires
-  one, such as any `many` spec, cannot be run from the command line.
+- **A file**, or an array of files: no text on a command line is a file's
+  bytes. The subcommand's help names them, and a spec that requires one cannot
+  be run from the command line.
 
 A Validator field a `kwargs` provider is annotated to answer is not a key the
 server fills: it is a

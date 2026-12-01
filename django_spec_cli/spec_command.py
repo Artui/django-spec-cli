@@ -308,7 +308,12 @@ class SpecCommand(BaseCommand):
         spec = kernel_spec(entry.spec)
         context = call_context()
         parameters = spec.parameters(call_context=context)
-        raw = parsed_arguments(argparse.Namespace(**options), parameters)
+        try:
+            raw = parsed_arguments(argparse.Namespace(**options), parameters)
+        except ValueError as error:
+            self._parser.error(str(error))
+        takes_json = {d.name for d in describe_parameters(parameters) if d.json}
+        flat = Parameters.of(*(p for p in parameters if p.name not in takes_json))
         stdout = cast("TextIO", self.stdout)
         file = self._files.get(entry.name)
         if file is None:
@@ -320,7 +325,8 @@ class SpecCommand(BaseCommand):
             result = dispatch(
                 entry.spec,
                 principal=principal,
-                arguments=coerce_flat(parameters, raw),
+                # coerce_flat hands on a key it is not given: the decoded JSON values.
+                arguments=coerce_flat(flat, raw),
                 pool_seeds=self.pool_seeds,
                 call_context=context,
             )

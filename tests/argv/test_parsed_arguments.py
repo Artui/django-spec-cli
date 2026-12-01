@@ -18,7 +18,7 @@ from django_service_specs import (
 )
 
 from django_spec_cli.argv.parsed_arguments import parsed_arguments
-from tests.argv.utils import FLAT, UNSENDABLE, parser_for
+from tests.argv.utils import FILES, FLAT, JSON, parser_for
 
 
 @dataclasses.dataclass
@@ -128,14 +128,36 @@ def test_an_attribute_of_the_command_s_own_is_not_read() -> None:
     assert parsed_arguments(namespace, FLAT) == {}
 
 
-def test_a_parameter_with_no_option_still_meets_the_kernel_s_refusals() -> None:
-    # No option is invented; a caller filling the namespace still meets coerce_flat's refusal.
-    parameters = UNSENDABLE + Parameters.of(Parameter("photo", "file", required=True))
-    raw = parsed_arguments(argparse.Namespace(spec_arg__address="x"), parameters)
-    assert raw == {"address": "x"}
-    with pytest.raises(InvalidArguments) as nested:
-        coerce_flat(parameters, raw)
-    assert nested.value.detail["address"][0].code == "invalid"
+def test_a_json_option_is_its_decoded_value() -> None:
+    raw = parsed(JSON, ["--address", '{"title": "x"}', "--rows", '[{"title": "a"}]'])
+    assert raw == {"address": {"title": "x"}, "rows": [{"title": "a"}]}
+
+
+def test_a_json_value_given_by_destination_as_a_value_is_handed_on() -> None:
+    # call_command may set the decoded value itself; only a string is JSON text.
+    namespace = argparse.Namespace(spec_arg__meta={"a": 1}, spec_arg__grid=[[1]])
+    assert parsed_arguments(namespace, JSON) == {"meta": {"a": 1}, "grid": [[1]]}
+
+
+def test_json_text_that_does_not_parse_names_the_option_and_the_json_error() -> None:
+    with pytest.raises(ValueError, match=r"^--address takes JSON text: Expecting value: line 1"):
+        parsed(JSON, ["--address", "city=x"])
+
+
+def test_a_json_value_reaches_the_shape_check_as_a_json_caller_s_does() -> None:
+    raw = parsed(JSON, ["--address", "{}"])
+    with pytest.raises(InvalidArguments) as from_argv:
+        check_arguments(JSON, raw)
+    with pytest.raises(InvalidArguments) as from_json:
+        check_arguments(JSON, {"address": {}})
+    assert from_argv.value.detail == from_json.value.detail
+
+
+def test_a_file_set_by_destination_still_meets_the_kernel_s_refusals() -> None:
+    # No option is invented; a caller filling the namespace still meets check_arguments.
+    parameters = FILES + Parameters.of(Parameter("photo", "file", required=True))
+    raw = parsed_arguments(argparse.Namespace(spec_arg__upload="x"), parameters)
+    assert raw == {"upload": "x"}
     with pytest.raises(InvalidArguments) as missing:
-        check_arguments(parameters, {})
+        check_arguments(parameters, coerce_flat(parameters, raw))
     assert missing.value.detail["photo"][0].code == "required"
