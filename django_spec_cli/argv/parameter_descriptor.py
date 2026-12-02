@@ -30,12 +30,12 @@ class ParameterDescriptor:
     - ``items`` is an array's element type, or ``None``: an element that is a
       row of nested Parameters is no type a command line could show.
 
-    ``argv`` is ``False`` for a parameter that has no honest flat spelling -
-    an object, an array of objects, of arrays or of files, and a file - so
-    no option is invented for it: a dotted option for a nested field would be
-    a syntax only this command spoke. Sent anyway, under its name by a
-    caller that fills the arguments itself, it still reaches ``coerce_flat``'s
-    refusal; left out, the shape check's ``required``.
+    ``json`` is ``True`` for a parameter no flat string spells - an object,
+    an array of objects or of arrays - whose option takes one JSON text, the
+    value a JSON caller sends: a dotted option for a nested field would be a
+    syntax only this command spoke. ``argv`` is ``False`` for a file, or an
+    array of files, which no text on a command line is, so it has no option;
+    left out, it meets the shape check's ``required``.
     """
 
     name: str
@@ -52,6 +52,7 @@ class ParameterDescriptor:
     max_length: int | None = None
     help: str | None = None
     argv: bool = True
+    json: bool = False
 
     @property
     def option(self) -> str | None:

@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy
 from django_service_specs import Parameter, Parameters
 
 from django_spec_cli.argv.add_spec_arguments import add_spec_arguments
-from tests.argv.utils import FLAT, UNSENDABLE, parser_for
+from tests.argv.utils import FILES, FLAT, JSON, parser_for
 
 # Django's BaseCommand options and the ones a spec command adds, as a caller
 # passes them.
@@ -49,13 +49,45 @@ def test_an_empty_string_is_kept_apart_from_an_omitted_option() -> None:
     assert vars(parser_for(FLAT).parse_args(["--title", ""])) == {"spec_arg__title": ""}
 
 
-@pytest.mark.parametrize("parameter", list(UNSENDABLE), ids=lambda p: p.name)
-def test_a_parameter_with_no_flat_spelling_gets_no_option(parameter: Parameter) -> None:
+@pytest.mark.parametrize("parameter", list(FILES), ids=lambda p: p.name)
+def test_a_file_gets_no_option(parameter: Parameter) -> None:
     parser = parser_for(Parameters.of(parameter))
     option = "--" + parameter.name
     assert option not in parser.format_help()
     _namespace, extra = parser.parse_known_args([option, "x"])
     assert extra == [option, "x"]
+
+
+@pytest.mark.parametrize("parameter", list(JSON), ids=lambda p: p.name)
+def test_a_parameter_no_flat_string_spells_takes_one_json_text(parameter: Parameter) -> None:
+    # One text, even for an array: never a repeated option, so the last one given is the value.
+    parser = parser_for(Parameters.of(parameter))
+    namespace = parser.parse_args(["--" + parameter.name, "[1]", "--" + parameter.name, "{}"])
+    assert vars(namespace) == {"spec_arg__" + parameter.name: "{}"}
+
+
+def test_a_json_option_says_it_takes_json_and_of_which_type() -> None:
+    parameters = Parameters.of(
+        Parameter(
+            "address", "object", fields=Parameters.of(Parameter("city", "string")), required=True
+        ),
+        Parameter("rows", "array", items="object", max_length=3, help="The rows."),
+    )
+    help_text = _flat_help(parser_for(parameters))
+    assert "--address JSON (a JSON object; required)" in help_text
+    assert "--rows JSON The rows. (a JSON array; at most 3)" in help_text
+
+
+def test_a_required_json_parameter_is_left_to_the_shape_check_as_a_flat_one_is() -> None:
+    parser = parser_for(Parameters.of(Parameter("meta", "object", required=True)))
+    assert vars(parser.parse_args([])) == {}
+
+
+def test_a_json_option_meets_the_same_collision_checks() -> None:
+    with pytest.raises(ImproperlyConfigured, match="'a_b' and 'a-b' both map to the option"):
+        parser_for(Parameters.of(Parameter("a_b", "object"), Parameter("a-b", "string")))
+    with pytest.raises(ImproperlyConfigured, match="the option '--json' is the command's own"):
+        parser_for(Parameters.of(Parameter("json", "array", items="object")), reserved=RESERVED)
 
 
 def test_every_value_stays_the_string_given() -> None:

@@ -38,13 +38,18 @@ def add_spec_arguments(
       string and from ``--no-flag``.
     - A ``boolean`` is a ``--flag``/``--no-flag`` pair, and an ``array`` is a
       repeated option, ``--ids 1 --ids 2``, each value one element.
+    - **A parameter no flat string spells takes one JSON text**: an object,
+      ``--address '{"city": "x"}'``, or an array of objects or of arrays, a
+      ``many`` spec's rows included, ``--items '[{"title": "a"}]'``. Its
+      metavar is ``JSON`` and its help names the JSON type; the text is
+      decoded by ``parsed_arguments``, not argparse, and required or not as
+      any other option is.
     - Each value lands under a namespaced destination rather than the
       parameter's name, so a parameter named ``verbosity`` or ``settings``
       cannot overwrite ``BaseCommand``'s own. Read the namespace back with
       [`parsed_arguments`][django_spec_cli.argv.parsed_arguments.parsed_arguments].
 
-    A parameter with no honest flat spelling - an object, an array of objects,
-    a file - gets no option: see
+    A file, or an array of files, gets no option: see
     [`ParameterDescriptor`][django_spec_cli.argv.parameter_descriptor.ParameterDescriptor].
 
     ``reserved`` is the option strings the command owns itself, such as
@@ -102,7 +107,7 @@ def _add_option(parser: argparse.ArgumentParser, descriptor: ParameterDescriptor
         return
     parser.add_argument(
         option,
-        action="append" if descriptor.type == "array" else "store",
+        action="append" if descriptor.type == "array" and not descriptor.json else "store",
         # Set, or argparse prints the namespaced destination in its place.
         metavar=_metavar(descriptor),
         **common,
@@ -110,7 +115,9 @@ def _add_option(parser: argparse.ArgumentParser, descriptor: ParameterDescriptor
 
 
 def _metavar(descriptor: ParameterDescriptor) -> str:
-    """What one value is: an array's is its element's, and a format names a string's."""
+    """What one value is: JSON text, an array's element, or a string's format."""
+    if descriptor.json:
+        return "JSON"
     if descriptor.format is not None:
         return descriptor.format.upper()
     kind = descriptor.items if descriptor.type == "array" else descriptor.type
@@ -119,7 +126,9 @@ def _metavar(descriptor: ParameterDescriptor) -> str:
 
 def _help(descriptor: ParameterDescriptor) -> str | None:
     notes: list[str] = []
-    if descriptor.type == "array":
+    if descriptor.json:
+        notes.append(f"a JSON {descriptor.type}")
+    elif descriptor.type == "array":
         notes.append("repeat the option for each element")
     if descriptor.choices is not None:
         pairs = descriptor.choice_labels or ()

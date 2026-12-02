@@ -19,14 +19,16 @@ declared ``items``, whose elements stay the strings given."""
 def describe_parameters(parameters: Parameters) -> tuple[ParameterDescriptor, ...]:
     """One [`ParameterDescriptor`][django_spec_cli.argv.parameter_descriptor.ParameterDescriptor] per parameter, in declaration order.
 
-    Never refuses a declaration: a parameter with no flat spelling is
-    described with ``argv=False`` rather than left out, so a command can still
-    say in ``--help`` that a spec takes something argv cannot send.
+    Never refuses a declaration: a parameter no flat string spells is
+    described with ``json=True``, its option taking JSON text, and a file with
+    ``argv=False`` rather than left out, so a command can still say in
+    ``--help`` that a spec takes something argv cannot send.
     """  # noqa: E501
     return tuple(_describe(param) for param in parameters)
 
 
 def _describe(param: Parameter) -> ParameterDescriptor:
+    argv = "file" not in (param.type, param.items)
     return ParameterDescriptor(
         name=param.name,
         type=param.type,
@@ -42,12 +44,13 @@ def _describe(param: Parameter) -> ParameterDescriptor:
         min_length=param.min_length,
         max_length=param.max_length,
         help=param.help,
-        argv=_has_flat_spelling(param),
+        argv=argv,
+        json=argv and not _has_flat_spelling(param),
     )
 
 
 def _has_flat_spelling(param: Parameter) -> bool:
-    # Read from the type: ``nested`` is narrower than "no honest option".
+    # Read from the type: ``nested`` is narrower than "takes JSON", which ``items="object"`` is too.
     if param.type == "array":
         return param.items in _FLAT_ELEMENTS
     return param.type in _FLAT_TYPES

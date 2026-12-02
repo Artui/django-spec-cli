@@ -16,7 +16,8 @@ DESCRIPTORS = (
     ParameterDescriptor("urgent", "boolean"),
     ParameterDescriptor("tags", "array", items="string"),
     ParameterDescriptor("kind", "string", choices=("a", "b"), choice_labels=(("a", MARKUP),)),
-    ParameterDescriptor("payload", "object", argv=False),
+    ParameterDescriptor("payload", "file", argv=False),
+    ParameterDescriptor("address", "object", json=True),
 )
 
 
@@ -54,9 +55,10 @@ class TestTheFields:
                 "kind": "Select",
             }
             assert app.query_one("#field-count", Input).placeholder == "default 1"
-            assert not app.query("#field-payload")
+            # The command line takes an object as JSON text; this screen has no field for one yet.
+            assert not app.query("#field-payload") and not app.query("#field-address")
             shown = [str(static.content) for static in app.query(Static)]
-            assert "Takes arguments this screen cannot send: payload." in shown
+            assert "Takes arguments this screen cannot send: payload, address." in shown
 
     async def test_a_help_line_and_a_choice_label_carrying_markup_show_as_typed(self) -> None:
         app = _Host()
@@ -121,7 +123,7 @@ class TestTheValues:
 
 
 class TestBoundReads:
-    BOUND = {"title": MARKUP, "count": 7, "urgent": True, "payload": {"a": 1}}
+    BOUND = {"title": MARKUP, "count": 7, "urgent": True, "payload": {"a": 1}, "address": [1]}
 
     async def test_each_shows_its_value_and_cannot_be_edited(self) -> None:
         app = _Host(bound=self.BOUND)
@@ -135,6 +137,7 @@ class TestBoundReads:
             assert isinstance(app.query_one("#field-urgent"), Input)
             payload = app.query_one("#field-payload", Input)
             assert (payload.value, payload.disabled) == ('{"a":1}', True)
+            assert app.query_one("#field-address", Input).value == "[1]"
             shown["count"].focus()
             await pilot.press("end", "8")
             assert shown["count"].value == "7"
