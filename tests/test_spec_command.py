@@ -532,10 +532,13 @@ class TestHelp:
     def test_a_parameter_argv_cannot_send_is_named_in_the_epilog(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        echo = echo_spec(Parameter("meta", "object"), Parameter("n", "integer"))
+        echo = echo_spec(
+            Parameter("photo", "file"), Parameter("meta", "object"), Parameter("n", "integer")
+        )
         text = help_of(capsys, "echo", command=command_over(registry_of(echo=echo)))
-        assert "--meta" not in text
-        assert "Takes arguments a command line cannot send: meta." in text
+        assert "--photo" not in text
+        assert "--meta JSON" in text
+        assert "Takes arguments a command line cannot send: photo." in text
 
     def test_a_key_the_server_fills_is_no_option(self, capsys: pytest.CaptureFixture[str]) -> None:
         spec = echo_spec(
@@ -1162,6 +1165,98 @@ class TestTheTransportStamp:
             command=command_over(registry_of(probe=open_spec(service)), pool_seeds=pool_seeds),
         )
         assert got == [("pool", "cli")]
+
+
+class _Recording(Validator):
+    """Hands each call's arguments on as given, and keeps them in ``seen``."""
+
+    def __init__(self, parameters: Parameters) -> None:
+        self.declared = parameters
+        self.seen: list[dict[str, Any]] = []
+
+    def parameters(self, *, call_context: Any = None) -> Parameters:
+        return self.declared
+
+    def validate(self, arguments: Any, context: ValidationContext) -> dict[str, Any]:
+        self.seen.append(dict(arguments))
+        return dict(arguments)
+
+
+CITY = Parameters.of(Parameter("city", "string", required=True))
+
+
+class TestJsonOptions:
+    """A parameter no flat string spells takes ``--<name>`` holding JSON text."""
+
+    def _command(self, validator: _Recording, **declared: Any) -> SpecCommand:
+        def keep(*, data: Any) -> Any:
+            return data
+
+        spec = ServiceSpec(
+            service=keep, permissions=[Unrestricted()], validator=validator, **declared
+        )
+        return command_over(registry_of(ship=spec))
+
+    def test_a_required_object_reaches_the_validator_as_the_dict(self, owner: Any) -> None:
+        validator = _Recording(
+            Parameters.of(
+                Parameter("address", "object", fields=CITY, required=True),
+                Parameter("count", "integer"),
+            )
+        )
+        argv = ["--address", '{"city": "x"}', "--count", "3"]
+        out = run("ship", "--as-user", str(owner.pk), *argv, command=self._command(validator))
+        assert validator.seen == [{"address": {"city": "x"}, "count": 3}]
+        assert lines(out) == [{"address": {"city": "x"}, "count": 3}]
+
+    def test_a_required_object_left_out_is_refused_by_the_shape_check(self, owner: Any) -> None:
+        validator = _Recording(Parameters.of(Parameter("address", "object", required=True)))
+        error = refused("ship", "--as-user", str(owner.pk), command=self._command(validator))
+        assert error.returncode == ExitCode.INVALID_ARGUMENTS
+        assert validator.seen == []
+
+    def test_a_many_spec_takes_its_rows_as_a_json_array(self, owner: Any) -> None:
+        validator = _Recording(CITY)
+        rows = '[{"city": "a"}, {"city": "b"}]'
+        command = self._command(validator, many=True)
+        run("ship", "--as-user", str(owner.pk), "--items", rows, command=command)
+        assert validator.seen == [{"city": "a"}, {"city": "b"}]
+
+    def test_text_that_is_not_json_is_a_usage_error_naming_the_option(self, owner: Any) -> None:
+        validator = _Recording(Parameters.of(Parameter("address", "object", fields=CITY)))
+        error = refused(
+            "ship",
+            "--as-user",
+            str(owner.pk),
+            "--address",
+            "city=x",
+            command=self._command(validator),
+        )
+        assert "--address takes JSON text: Expecting value: line 1 column 1" in str(error)
+        assert validator.seen == []
+
+    @pytest.mark.usefixtures("keep_the_test_connection")
+    def test_from_argv_text_that_is_not_json_exits_with_the_usage_code(
+        self, capsys: pytest.CaptureFixture[str], owner: Any
+    ) -> None:
+        validator = _Recording(Parameters.of(Parameter("address", "object", fields=CITY)))
+        argv = ["ship", "--as-user", str(owner.pk), "--address", "{city"]
+        with pytest.raises(SystemExit) as caught:
+            self._command(validator).run_from_argv(["manage.py", "ship", "--skip-checks", *argv])
+        assert caught.value.code == ExitCode.USAGE
+        assert "--address takes JSON text:" in capsys.readouterr().err
+
+    def test_flat_options_beside_it_are_coerced_as_before(self, owner: Any) -> None:
+        validator = _Recording(
+            Parameters.of(
+                Parameter("meta", "object"),
+                Parameter("ids", "array", items="integer"),
+                Parameter("on", "boolean"),
+            )
+        )
+        argv = ["--ids", "1", "--ids", "2", "--no-on", "--meta", '{"ids": ["1"]}']
+        run("ship", "--as-user", str(owner.pk), *argv, command=self._command(validator))
+        assert validator.seen == [{"meta": {"ids": ["1"]}, "ids": [1, 2], "on": False}]
 
 
 # --- from argv, as manage.py runs it -------------------------------------------------------------

@@ -27,14 +27,18 @@ FLAT = Parameters.of(
 )
 """Every parameter a command line can send: each one has an option."""
 
-UNSENDABLE = Parameters.of(
+JSON = Parameters.of(
     Parameter("meta", "object"),
     Parameter("address", "object", fields=ROW),
-    Parameter("upload", "file"),
-    Parameter("uploads", "array", items="file"),
     Parameter("rows", "array", items=ROW),
     Parameter("blobs", "array", items="object"),
     Parameter("grid", "array", items="array"),
+)
+"""Every parameter no flat string spells: each has an option taking JSON text."""
+
+FILES = Parameters.of(
+    Parameter("upload", "file"),
+    Parameter("uploads", "array", items="file"),
 )
 """Every parameter a command line cannot send: none has an option."""
 

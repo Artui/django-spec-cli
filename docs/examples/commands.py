@@ -112,6 +112,10 @@ def note_of(*, user: Any, note: int) -> QuerySet[Note]:
     return Note.objects.filter(owner=user, pk=note)
 
 
+def add_notes(*, user: Any, data: list[Rename]) -> list[str]:
+    return [Note.objects.create(owner=user, title=row.title).title for row in data]
+
+
 # --8<-- [start:command]
 def whoami(*, user: Any) -> str:
     """The username of the user the command runs as."""
@@ -122,6 +126,15 @@ notes = SpecRegistry()
 notes.register("rename_note", rename_note_spec)
 notes.register("list_notes", list_notes_spec)
 notes.register("whoami", ServiceSpec(service=whoami, permissions=[Unrestricted()]))
+notes.register(
+    "add_notes",
+    ServiceSpec(
+        service=add_notes,
+        permissions=[IsSignedIn()],
+        validator=DataclassValidator(Rename),
+        many=True,
+    ),
+)
 notes.register(
     "export_note",
     SelectorSpec(

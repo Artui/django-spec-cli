@@ -165,9 +165,10 @@ SpecFormScreen #refusal { color: $warning; }
 
 - **A spec whose result is a file.** Its form names the subcommand that writes it,
   `manage.py <command> <subcommand> --as-user USER --output-file PATH`, and runs nothing.
-- **A parameter no flat transport can send**, an object or a list of rows. The form says
-  which, in a line under the fields, and sends none of them, unless an action binds one
-  from its row, which the form then shows read-only and sends.
+- **A parameter no flat string spells**, an object or a list of rows, which the
+  subcommand takes as JSON text (`--address '{"city": "x"}'`). The form says which, in
+  a line under the fields, and sends none of them, unless an action binds one from its
+  row, which the form then shows read-only and sends.
 - **A spec refused as declared**, which is listed greyed.
 - **An authorization the command line lacks.** The screens are no more a boundary than
   `manage.py` is: see [what it is not](index.md#what-it-is-not).
