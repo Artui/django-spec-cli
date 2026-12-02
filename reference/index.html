@@ -1585,9 +1585,10 @@ reaching the bytes on stdout.</p>
   
       dataclass
   " href="#django_spec_cli.argv.parameter_descriptor.ParameterDescriptor"><code>ParameterDescriptor</code></a> per parameter, in declaration order.</p>
-<p>Never refuses a declaration: a parameter with no flat spelling is
-described with <code>argv=False</code> rather than left out, so a command can still
-say in <code>--help</code> that a spec takes something argv cannot send.</p>
+<p>Never refuses a declaration: a parameter no flat string spells is
+described with <code>json=True</code>, its option taking JSON text, and a file with
+<code>argv=False</code> rather than left out, so a command can still say in
+<code>--help</code> that a spec takes something argv cannot send.</p>
 
 
     </div>
@@ -1632,12 +1633,12 @@ and three are narrower than the <code>Parameter</code> they come from:</p>
 <li><code>items</code> is an array's element type, or <code>None</code>: an element that is a
   row of nested Parameters is no type a command line could show.</li>
 </ul>
-<p><code>argv</code> is <code>False</code> for a parameter that has no honest flat spelling -
-an object, an array of objects, of arrays or of files, and a file - so
-no option is invented for it: a dotted option for a nested field would be
-a syntax only this command spoke. Sent anyway, under its name by a
-caller that fills the arguments itself, it still reaches <code>coerce_flat</code>'s
-refusal; left out, the shape check's <code>required</code>.</p>
+<p><code>json</code> is <code>True</code> for a parameter no flat string spells - an object,
+an array of objects or of arrays - whose option takes one JSON text, the
+value a JSON caller sends: a dotted option for a nested field would be a
+syntax only this command spoke. <code>argv</code> is <code>False</code> for a file, or an
+array of files, which no text on a command line is, so it has no option;
+left out, it meets the shape check's <code>required</code>.</p>
 
 
 
@@ -1728,13 +1729,18 @@ be refused, in the same words:</p>
   string and from <code>--no-flag</code>.</li>
 <li>A <code>boolean</code> is a <code>--flag</code>/<code>--no-flag</code> pair, and an <code>array</code> is a
   repeated option, <code>--ids 1 --ids 2</code>, each value one element.</li>
+<li><strong>A parameter no flat string spells takes one JSON text</strong>: an object,
+  <code>--address '{"city": "x"}'</code>, or an array of objects or of arrays, a
+  <code>many</code> spec's rows included, <code>--items '[{"title": "a"}]'</code>. Its
+  metavar is <code>JSON</code> and its help names the JSON type; the text is
+  decoded by <code>parsed_arguments</code>, not argparse, and required or not as
+  any other option is.</li>
 <li>Each value lands under a namespaced destination rather than the
   parameter's name, so a parameter named <code>verbosity</code> or <code>settings</code>
   cannot overwrite <code>BaseCommand</code>'s own. Read the namespace back with
   <a class="autorefs autorefs-internal" title="parsed_arguments" href="#django_spec_cli.argv.parsed_arguments.parsed_arguments"><code>parsed_arguments</code></a>.</li>
 </ul>
-<p>A parameter with no honest flat spelling - an object, an array of objects,
-a file - gets no option: see
+<p>A file, or an array of files, gets no option: see
 <a class="autorefs autorefs-internal" title="ParameterDescriptor
 
 
@@ -1796,7 +1802,10 @@ parser as it was.</p>
 <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.parameters.coerce_flat.coerce_flat"><code>coerce_flat</code></a>,
 keyed by parameter name, so argv crosses the one coercion and the one
 shape check every transport shares and is refused, or validated, exactly
-as the same values off a JSON wire would be:</p>
+as the same values off a JSON wire would be. A parameter whose option takes
+JSON text is decoded here instead, so the command hands <code>coerce_flat</code>
+only the flat parameters, and the decoded value reaches the shape check
+as a JSON caller's does:</p>
 <ul>
 <li><strong>An omitted option is absent</strong>, so the shape check decides what its
   absence means, as it does for a JSON caller who left the key out.</li>
@@ -1804,13 +1813,39 @@ as the same values off a JSON wire would be:</p>
   spellings <code>coerce_flat</code> reads, rather than a Python <code>bool</code> only this
   transport would hand on.</li>
 <li>An <code>array</code> is the list of strings given, one per repeated option.</li>
+<li>An option taking JSON is the value its text decodes to.</li>
 <li>Everything else is the string given, an empty one included.</li>
 </ul>
 <p>Only the namespaced destinations are read, so a command's own options in
 the same namespace - <code>verbosity</code>, <code>settings</code> - never become arguments.
 A value set there by a caller other than argparse, as <code>call_command</code>
 does with keyword arguments, is handed on as it was set, except that a
-<code>bool</code> for a <code>boolean</code> is spelled as argparse's would have been.</p>
+<code>bool</code> for a <code>boolean</code> is spelled as argparse's would have been, and
+only a string is decoded as JSON text.</p>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ValueError">ValueError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>naming the option and the JSON error, for text that is not
+JSON; a command answers it as a usage error.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
 
 
     </div>

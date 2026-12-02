@@ -845,9 +845,10 @@ ones are hidden or a handle, a choice's display, a parameter's help. How they lo
 <ul>
 <li><strong>A spec whose result is a file.</strong> Its form names the subcommand that writes it,
   <code>manage.py &lt;command&gt; &lt;subcommand&gt; --as-user USER --output-file PATH</code>, and runs nothing.</li>
-<li><strong>A parameter no flat transport can send</strong>, an object or a list of rows. The form says
-  which, in a line under the fields, and sends none of them, unless an action binds one
-  from its row, which the form then shows read-only and sends.</li>
+<li><strong>A parameter no flat string spells</strong>, an object or a list of rows, which the
+  subcommand takes as JSON text (<code>--address '{"city": "x"}'</code>). The form says which, in
+  a line under the fields, and sends none of them, unless an action binds one from its
+  row, which the form then shows read-only and sends.</li>
 <li><strong>A spec refused as declared</strong>, which is listed greyed.</li>
 <li><strong>An authorization the command line lacks.</strong> The screens are no more a boundary than
   <code>manage.py</code> is: see <a href="../#what-it-is-not">what it is not</a>.</li>
