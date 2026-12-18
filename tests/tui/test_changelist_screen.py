@@ -11,8 +11,10 @@ import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django_service_specs import (
     Affordance,
+    ContextArguments,
     DataclassPresenter,
     DataclassValidator,
     FieldMarking,
@@ -107,6 +109,27 @@ registry.register(
         reads=Parameters.of(Parameter("search", "string"), Parameter("min_id", "integer")),
         presenter=DataclassPresenter(NoteRow),
         affordances={"rename": notes.rename_note_spec},
+    ),
+)
+
+
+def _scoped_view(*, user: Any, arguments: Any) -> dict[str, Any]:
+    get_object_or_404(Note.objects.filter(owner=user), pk=arguments["id"])
+    return {"view": SimpleNamespace(kwargs={"id": arguments["id"]})}
+
+
+registry.register(
+    "scoped_notes",
+    SelectorSpec(
+        kind=SelectorKind.LIST,
+        selector=lambda *, user, min_id: Note.objects.filter(owner=user, pk__gte=min_id),
+        kwargs=lambda *, view: {"min_id": view.kwargs["id"]},
+        permissions=[notes.IsSignedIn()],
+        presenter=DataclassPresenter(NoteRow),
+        context_arguments=ContextArguments(
+            parameters=Parameters.of(Parameter("id", "integer", required=True)),
+            build=_scoped_view,
+        ),
     ),
 )
 registry.register(
@@ -335,6 +358,15 @@ class TestTheFilterBar:
             assert _titles(screen) == ["Note 4"]
             assert _text(screen, "#status") == "Page 1 of 1, 1 in all"
             assert screen.arguments == {"search": "4"}
+
+    async def test_a_context_argument_is_a_field_the_provider_reads(self, owner: Any) -> None:
+        app = app_over(registry, owner)
+        async with app.run_test() as pilot:
+            screen = await _open(app, pilot, "scoped-notes")
+            first = await _first_pk(owner)
+            screen.query_one("#field-id", Input).value = str(first + 3)
+            await _press(pilot, screen, "ctrl+s")
+            assert _titles(screen) == ["Note 3", "Note 4"]
 
     async def test_ctrl_s_applies_it_from_any_field(self, owner: Any) -> None:
         app = app_over(registry, owner)
