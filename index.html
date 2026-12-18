@@ -707,7 +707,7 @@ nothing else.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip<span class="w"> </span>install<span class="w"> </span>django-spec-cli
 </span></code></pre></div>
 <p>It installs <a href="https://artui.github.io/django-service-specs/"><code>django-service-specs</code></a>, the kernel whose specs it serves,
-from 0.35.0, on Python 3.10 and Django 4.2 or later. The command line was the
+from 0.47.0, on Python 3.10 and Django 4.2 or later. The command line was the
 kernel's <code>commands/</code> subpackage, and moved here so the kernel carries no
 transport.</p>
 <h2 id="what-it-is-not">What it is not<a class="headerlink" href="#what-it-is-not" title="Permanent link">&para;</a></h2>
@@ -1154,6 +1154,16 @@ or compare <code>call_context["transport"] == "cli"</code> with nothing imported
   none. The kernel hands a callable declaring <code>request</code> or <code>view</code> <code>None</code> for
   such an entry, as it does for a missing one, and <code>format</code> and <code>action</code> are
   never bound by name, so a spec written for HTTP runs here as it did.</li>
+<li><strong>A spec that reads its scope off a view declares <code>context_arguments</code>.</strong> Here <code>view</code> is
+  <code>None</code>, so a provider reading <code>view.kwargs["id"]</code> has nothing to read, unless the spec
+  carries the kernel's
+  <a href="https://artui.github.io/django-service-specs/dispatching/"><code>ContextArguments</code></a>. Its
+  parameters are the spec's own, so each is an option (<code>--id 7</code>, marked <code>(required)</code>),
+  the command hands them to the spec's <code>build</code>, and the view it makes reaches the
+  provider in the run's <code>call_context</code>. A row <code>build</code> finds missing is <code>Not found.</code>
+  with exit 6, and a caller it refuses is exit 4. <code>build</code> runs before the class-level
+  check, so it should look the row up among the caller's own. Under <code>--tui</code> each
+  argument is a field of the spec's form or changelist.</li>
 <li><strong><code>--help</code> is read under a dict too.</strong> The command builds a stamped dict of
   its own for each spec, and the options come from the kernel's caller schema
   read under it, as the Validator's declaration is. A field a Validator
