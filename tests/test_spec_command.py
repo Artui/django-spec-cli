@@ -1739,7 +1739,14 @@ class TestTui:
         assert list(opened[0].entries) == ["echo"]
 
 
-def _scoped_notes() -> Any:
+class _Refuses(PermissionCheck):
+    def has_permission(self, principal: Any, spec: Any) -> bool:
+        return False
+
+
+def _scoped_notes_spec(
+    permissions: list[Any] | None = None, asked: list[int] | None = None
+) -> SelectorSpec:
     def scope(*, view: Any) -> dict[str, Any]:
         return {"note_pk": view.kwargs["id"]}
 
@@ -1747,20 +1754,25 @@ def _scoped_notes() -> Any:
         return Note.objects.filter(pk=note_pk, owner=user)
 
     def view_of(*, user: Any, arguments: Any) -> dict[str, Any]:
+        if asked is not None:
+            asked.append(arguments["id"])
         get_object_or_404(Note.objects.filter(owner=user), pk=arguments["id"])
         return {"view": SimpleNamespace(kwargs={"id": arguments["id"]})}
 
-    spec = SelectorSpec(
+    return SelectorSpec(
         kind=SelectorKind.LIST,
         selector=one_note,
         kwargs=scope,
-        permissions=[notes.IsSignedIn()],
+        permissions=permissions or [notes.IsSignedIn()],
         presenter=DataclassPresenter(notes.NoteOut),
         context_arguments=ContextArguments(
             parameters=Parameters.of(Parameter("id", "integer", required=True)), build=view_of
         ),
     )
-    return command_over(registry_of(one_note=spec))
+
+
+def _scoped_notes() -> Any:
+    return command_over(registry_of(one_note=_scoped_notes_spec()))
 
 
 class TestContextArguments:
@@ -1773,7 +1785,13 @@ class TestContextArguments:
         )
         assert lines(out) == [{"id": note.pk, "title": "draft"}]
 
-    def test_the_argument_is_an_option_the_command_requires(self, owner: Any) -> None:
+    def test_the_argument_is_an_option_the_command_requires(
+        self, owner: Any, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        help_text = help_of(capsys, "one-note", command=_scoped_notes())
+        assert any(
+            "--id INTEGER" in line and "(required)" in line for line in help_text.splitlines()
+        )
         error = refused("one-note", "--as-user", str(owner.pk), command=_scoped_notes())
         assert "id: This field is required." in str(error)
         assert error.returncode == int(ExitCode.INVALID_ARGUMENTS)
@@ -1782,7 +1800,22 @@ class TestContextArguments:
         error = refused(
             "one-note", "--as-user", str(other.pk), "--id", str(note.pk), command=_scoped_notes()
         )
+        assert str(error) == "Not found."
         assert error.returncode == int(ExitCode.NOT_FOUND)
+
+    def test_build_runs_before_the_check_and_a_refused_caller_is_not_permitted(
+        self, owner: Any, note: Note
+    ) -> None:
+        asked: list[int] = []
+        spec = _scoped_notes_spec(permissions=[_Refuses()], asked=asked)
+        command = command_over(registry_of(one_note=spec))
+        error = refused(
+            "one-note", "--as-user", str(owner.pk), "--id", str(note.pk), command=command
+        )
+        assert error.returncode == int(ExitCode.NOT_PERMITTED)
+        error = refused("one-note", "--as-user", str(owner.pk), "--id", "9999", command=command)
+        assert error.returncode == int(ExitCode.NOT_FOUND)
+        assert asked == [note.pk, 9999]
 
 
 def test_building_the_parser_imports_no_textual() -> None:
