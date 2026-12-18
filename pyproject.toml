@@ -57,7 +57,7 @@ dependencies = [
     # row's actions on the ``--tui`` changelist are listed and bound through.
     # 0.35.0 leaves a Validator field a ``kwargs`` provider names the caller's,
     # which 0.34.0 refused, so the subcommand offers it as an option.
-    "django-service-specs>=0.35.0",
+    "django-service-specs>=0.47.0",
 ]
 
 [project.optional-dependencies]
