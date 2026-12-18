@@ -114,6 +114,7 @@ registry.register(
 
 
 def _scoped_view(*, user: Any, arguments: Any) -> dict[str, Any]:
+    assert isinstance(arguments["id"], int)
     get_object_or_404(Note.objects.filter(owner=user), pk=arguments["id"])
     return {"view": SimpleNamespace(kwargs={"id": arguments["id"]})}
 

@@ -18,7 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A spec with `context_arguments` runs from the command line.** Its arguments are options,
   the command asks the spec's `build` with them, and the view it makes reaches a provider
-  reading `view.kwargs["id"]`, under `--tui` too, where each argument is a field. A test runs one, and the page on what a callable reads says so.
+  reading `view.kwargs["id"]`, and under `--tui` each argument is a field of the form or
+  changelist. Tests run one both ways, and the page on what a callable reads says so.
 
 ## [0.9.0] — 2026-12-01
 
