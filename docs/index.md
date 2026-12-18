@@ -27,7 +27,7 @@ pip install django-spec-cli
 ```
 
 It installs [`django-service-specs`](https://artui.github.io/django-service-specs/), the kernel whose specs it serves,
-from 0.35.0, on Python 3.10 and Django 4.2 or later. The command line was the
+from 0.47.0, on Python 3.10 and Django 4.2 or later. The command line was the
 kernel's `commands/` subpackage, and moved here so the kernel carries no
 transport.
 
@@ -426,6 +426,16 @@ docs/examples/commands.py:transport
   none. The kernel hands a callable declaring `request` or `view` `None` for
   such an entry, as it does for a missing one, and `format` and `action` are
   never bound by name, so a spec written for HTTP runs here as it did.
+- **A spec that reads its scope off a view declares `context_arguments`.** Here `view` is
+  `None`, so a provider reading `view.kwargs["id"]` has nothing to read, unless the spec
+  carries the kernel's
+  [`ContextArguments`](https://artui.github.io/django-service-specs/dispatching/). Its
+  parameters are the spec's own, so each is an option (`--id 7`, marked `(required)`),
+  the command hands them to the spec's `build`, and the view it makes reaches the
+  provider in the run's `call_context`. A row `build` finds missing is `Not found.`
+  with exit 6, and a caller it refuses is exit 4. `build` runs before the class-level
+  check, so it should look the row up among the caller's own. Under `--tui` each
+  argument is a field of the spec's form or changelist.
 - **`--help` is read under a dict too.** The command builds a stamped dict of
   its own for each spec, and the options come from the kernel's caller schema
   read under it, as the Validator's declaration is. A field a Validator

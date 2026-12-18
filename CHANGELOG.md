@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-18
+
+### Changed
+
+- **Requires `django-service-specs>=0.47.0`** (from 0.35.0). `ContextRowNotFound`, a
+  `ServiceNotFound` for a scope that does not exist, is answered by `ServiceNotFound`'s code,
+  exit 6, as before, and a test holds it. No other change in the kernel's 0.36.0 to 0.47.0
+  asks anything of this package.
+
+### Documentation
+
+- **A spec with `context_arguments` runs from the command line.** Its arguments are options,
+  the command asks the spec's `build` with them, and the view it makes reaches a provider
+  reading `view.kwargs["id"]`, and under `--tui` each argument is a field of the form or
+  changelist. Tests run one both ways, and the page on what a callable reads says so.
+
 ## [0.9.0] — 2026-12-01
 
 ### Added
@@ -335,7 +351,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `django-service-specs>=0.10.0`, the first kernel release with every name the
   command reads at its root.
 
-[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Artui/django-spec-cli/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Artui/django-spec-cli/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/Artui/django-spec-cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Artui/django-spec-cli/compare/v0.7.0...v0.8.0

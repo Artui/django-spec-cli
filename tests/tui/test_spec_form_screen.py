@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from asgiref.sync import sync_to_async
 from django.contrib.auth.models import AnonymousUser
+from django.shortcuts import get_object_or_404
 from django_service_specs import (
+    ContextArguments,
     DataclassPresenter,
     FilePresenter,
     Parameter,
@@ -57,6 +60,24 @@ note_spec = SelectorSpec(
 )
 
 
+def _view_of(*, user: Any, arguments: Any) -> dict[str, Any]:
+    assert isinstance(arguments["id"], int)
+    get_object_or_404(Note.objects.filter(owner=user), pk=arguments["id"])
+    return {"view": SimpleNamespace(kwargs={"id": arguments["id"]})}
+
+
+scoped_note_spec = SelectorSpec(
+    kind=SelectorKind.RETRIEVE,
+    selector=lambda *, pk: Note.objects.filter(pk=pk),
+    kwargs=lambda *, view: {"pk": view.kwargs["id"]},
+    permissions=[Unrestricted()],
+    presenter=DataclassPresenter(notes.NoteOut),
+    context_arguments=ContextArguments(
+        parameters=Parameters.of(Parameter("id", "integer", required=True)), build=_view_of
+    ),
+)
+
+
 class NoteSource:
     def as_kernel_spec(self) -> SelectorSpec:
         return note_spec
@@ -67,6 +88,7 @@ for entry in notes.registry:
     registry.register(entry.name, entry.spec)
 registry.register("note", note_spec)
 registry.register("note_source", NoteSource())
+registry.register("scoped_note", scoped_note_spec)
 registry.register("marked", ServiceSpec(service=_refuse_with_markup, permissions=[Unrestricted()]))
 registry.register("nothing", ServiceSpec(service=_nothing, permissions=[Unrestricted()]))
 registry.register("broken", ServiceSpec(service=_broken, permissions=[Unrestricted()]))
@@ -155,6 +177,26 @@ class TestARead:
             await _fill(pilot, screen, pk=str(note.pk))
             await _run(pilot, screen)
             assert "Old" in _text(screen, "#result")
+
+    async def test_a_spec_with_context_arguments_runs_from_its_form(
+        self, owner: Any, note: Note
+    ) -> None:
+        app = app_over(registry, owner)
+        async with app.run_test() as pilot:
+            screen = await _open(app, pilot, "scoped-note")
+            await _fill(pilot, screen, id=str(note.pk))
+            await _run(pilot, screen)
+            assert "Old" in _text(screen, "#result")
+
+    async def test_a_scope_that_is_not_there_reads_not_found_under_context_arguments(
+        self, owner: Any
+    ) -> None:
+        app = app_over(registry, owner)
+        async with app.run_test() as pilot:
+            screen = await _open(app, pilot, "scoped-note")
+            await _fill(pilot, screen, id="999")
+            await _run(pilot, screen)
+            assert _text(screen, "#result") == "Not found."
 
     async def test_a_row_that_is_not_there_reads_not_found(self, owner: Any) -> None:
         app = app_over(registry, owner)

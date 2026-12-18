@@ -5,6 +5,7 @@ import io
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, TypedDict
 
 import pytest
@@ -13,10 +14,13 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.shortcuts import get_object_or_404
 from django.test import override_settings
 from django_service_specs import (
     DEFAULT_POOL_SEEDS,
     TRANSPORT_KEY,
+    ContextArguments,
+    DataclassPresenter,
     FilePresenter,
     Output,
     OutputField,
@@ -26,6 +30,8 @@ from django_service_specs import (
     PresentationContext,
     Presenter,
     PrincipalUnavailable,
+    SelectorKind,
+    SelectorSpec,
     ServiceSpec,
     ServiceValidationError,
     SpecRegistry,
@@ -1731,6 +1737,85 @@ class TestTui:
         )
         run("--tui", "--as-user", str(owner.pk), command=command)
         assert list(opened[0].entries) == ["echo"]
+
+
+class _Refuses(PermissionCheck):
+    def has_permission(self, principal: Any, spec: Any) -> bool:
+        return False
+
+
+def _scoped_notes_spec(
+    permissions: list[Any] | None = None, asked: list[int] | None = None
+) -> SelectorSpec:
+    def scope(*, view: Any) -> dict[str, Any]:
+        return {"note_pk": view.kwargs["id"]}
+
+    def one_note(*, user: Any, note_pk: int) -> Any:
+        return Note.objects.filter(pk=note_pk, owner=user)
+
+    def view_of(*, user: Any, arguments: Any) -> dict[str, Any]:
+        if asked is not None:
+            asked.append(arguments["id"])
+        get_object_or_404(Note.objects.filter(owner=user), pk=arguments["id"])
+        return {"view": SimpleNamespace(kwargs={"id": arguments["id"]})}
+
+    return SelectorSpec(
+        kind=SelectorKind.LIST,
+        selector=one_note,
+        kwargs=scope,
+        permissions=permissions or [notes.IsSignedIn()],
+        presenter=DataclassPresenter(notes.NoteOut),
+        context_arguments=ContextArguments(
+            parameters=Parameters.of(Parameter("id", "integer", required=True)), build=view_of
+        ),
+    )
+
+
+def _scoped_notes() -> Any:
+    return command_over(registry_of(one_note=_scoped_notes_spec()))
+
+
+class TestContextArguments:
+    def test_a_provider_reading_the_view_gets_the_value_of_the_flag(
+        self, owner: Any, note: Note
+    ) -> None:
+        Note.objects.create(owner=owner, title="other")
+        out = run(
+            "one-note", "--as-user", str(owner.pk), "--id", str(note.pk), command=_scoped_notes()
+        )
+        assert lines(out) == [{"id": note.pk, "title": "draft"}]
+
+    def test_the_argument_is_an_option_the_command_requires(
+        self, owner: Any, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        help_text = help_of(capsys, "one-note", command=_scoped_notes())
+        assert any(
+            "--id INTEGER" in line and "(required)" in line for line in help_text.splitlines()
+        )
+        error = refused("one-note", "--as-user", str(owner.pk), command=_scoped_notes())
+        assert "id: This field is required." in str(error)
+        assert error.returncode == int(ExitCode.INVALID_ARGUMENTS)
+
+    def test_a_row_the_caller_cannot_see_is_not_found(self, other: Any, note: Note) -> None:
+        error = refused(
+            "one-note", "--as-user", str(other.pk), "--id", str(note.pk), command=_scoped_notes()
+        )
+        assert str(error) == "Not found."
+        assert error.returncode == int(ExitCode.NOT_FOUND)
+
+    def test_build_runs_before_the_check_and_a_refused_caller_is_not_permitted(
+        self, owner: Any, note: Note
+    ) -> None:
+        asked: list[int] = []
+        spec = _scoped_notes_spec(permissions=[_Refuses()], asked=asked)
+        command = command_over(registry_of(one_note=spec))
+        error = refused(
+            "one-note", "--as-user", str(owner.pk), "--id", str(note.pk), command=command
+        )
+        assert error.returncode == int(ExitCode.NOT_PERMITTED)
+        error = refused("one-note", "--as-user", str(owner.pk), "--id", "9999", command=command)
+        assert error.returncode == int(ExitCode.NOT_FOUND)
+        assert asked == [note.pk, 9999]
 
 
 def test_building_the_parser_imports_no_textual() -> None:
