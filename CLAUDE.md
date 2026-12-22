@@ -16,8 +16,9 @@ maps them onto options, stdout and an exit code, and restates none of them.
 - One test file: `uv run pytest tests/test_checks.py --no-cov`. Without `--no-cov` it fails the
   100% coverage gate, which counts the whole package.
 - The lowest declared versions: `uv lock --resolution lowest-direct --refresh`, then
-  `uv sync --frozen --all-groups --all-extras` and `uv run --no-sync pytest`. Restore `uv.lock`
-  afterwards, because it records the resolution mode.
+  `uv sync --frozen --all-groups --all-extras --python 3.11` and `uv run --no-sync pytest`. Name
+  the oldest supported Python, as CI does: the lowest pydantic does not build on the newest.
+  Restore `uv.lock` afterwards, because it records the resolution mode.
 - After changing a screen: `uv run python scripts/tui_screenshots.py` redraws the pictures in
   `docs/img/`. A test runs the script, but does not compare its pictures with the committed ones.
 
