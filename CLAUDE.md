@@ -7,7 +7,7 @@ Guidance for working in this repository.
 The management-command transport for `django-service-specs`. A project
 subclasses `SpecCommand`, names a `SpecRegistry`, and `manage.py <command>`
 serves one subcommand per spec: an option for each parameter, a principal named
-by `--as-user` (and, with `--impersonator`, who is really running it), the result as a table or JSON Lines, and an exit code for every
+by `--as-user`, the result as a table or JSON Lines, and an exit code for every
 refusal. Three system checks, `django_spec_cli.W001`, `W003` and `W004`,
 report a served spec that authorizes nothing, a command that cannot be loaded,
 and a spec the kernel refuses as declared, by `check_seeds` or for the command's
@@ -164,7 +164,7 @@ configured and enforced. isort order is stdlib, third party, first party.
 | --- | --- | --- |
 | Python | 3.10 | 3.10 through 3.14 |
 | Django | 4.2 | 4.2, 5.0, 5.1, 5.2, 6.0, 6.1 |
-| django-service-specs | 0.50.0 | the newest release, and the floor in the `floor` job |
+| django-service-specs | 0.49.0 | the newest release, and the floor in the `floor` job |
 
 The Python and Django floors are the kernel's, and cannot sit below them.
 
