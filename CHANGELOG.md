@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     is exit 5.
   - `--as-user` alone is unchanged: no policy is asked, and `impersonator` is `None`.
 
+### Fixed
+
+- **`call_command("notes", "whoami", as_user="1")` runs.** `as_user` as a keyword raised a
+  `KeyError` from Django, with a spec name and with `--tui`; only the `"--as-user", "1"` form
+  worked.
+
 ### Changed
 
 - **Requires `django-service-specs>=0.50.0`** (from 0.49.0), for `Impersonating`. The kernel now

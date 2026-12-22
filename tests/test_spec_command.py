@@ -585,13 +585,39 @@ class TestTheImpersonator:
         expected = "Error: " + line.format(f"manage.py notes ping {moved}")
         assert str(refused(*before, "ping", "--as-user", "1")) == expected
 
-    @pytest.mark.parametrize("spec", ["who", "closed"])
-    def test_as_a_call_command_keyword_it_is_refused_and_never_dropped(
-        self, command: SpecCommand, owner: Any, staff: Any, spec: str
+    @pytest.mark.parametrize("named", [("as_user", "impersonator"), ("impersonator",)])
+    def test_a_call_command_keyword_is_read_as_the_option_is(
+        self, command: SpecCommand, owner: Any, staff: Any, named: tuple[str, ...]
     ) -> None:
-        # Django reads a keyword through the top-level parser, whose option only --tui reads.
-        with pytest.raises(CommandError, match="--impersonator goes after the spec name"):
-            call_command(command, spec, "--as-user", str(owner.pk), impersonator=str(staff.pk))
+        people = {"as_user": str(owner.pk), "impersonator": str(staff.pk)}
+        argv = [] if "as_user" in named else ["--as-user", str(owner.pk)]
+        out = io.StringIO()
+        keywords: dict[str, Any] = {name: people[name] for name in named}
+        call_command(command, "who", *argv, stdout=out, **keywords)
+        assert lines(out.getvalue()) == [{"user": owner.pk, "impersonator": staff.pk}]
+
+    @pytest.mark.parametrize(
+        ("spec", "sent", "code"),
+        [
+            ("closed", None, ExitCode.NOT_PERMITTED),
+            ("who", "999", ExitCode.PRINCIPAL_UNAVAILABLE),
+            ("who", "", ExitCode.PRINCIPAL_UNAVAILABLE),
+        ],
+        ids=["opted-out", "no-row", "empty"],
+    )
+    def test_a_call_command_keyword_is_refused_as_the_option_is(
+        self,
+        command: SpecCommand,
+        owner: Any,
+        staff: Any,
+        spec: str,
+        sent: str | None,
+        code: ExitCode,
+    ) -> None:
+        actor = str(staff.pk) if sent is None else sent
+        with pytest.raises(CommandError) as caught:
+            call_command(command, spec, "--as-user", str(owner.pk), impersonator=actor)
+        assert caught.value.returncode == int(code)
 
     def test_the_project_s_lookup_names_both_people(self, owner: Any, staff: Any) -> None:
         def resolve_as_user(self: SpecCommand, value: str) -> Any:
@@ -1778,6 +1804,12 @@ class TestTui:
         self, owner: Any, other: Any, opened: list[SpecTui]
     ) -> None:
         run("--tui", "--as-user", str(owner.pk), "--impersonator", str(other.pk))
+        assert opened[0].principal == Impersonating(actor=other, subject=owner)
+
+    def test_it_reads_the_two_as_call_command_keywords(
+        self, owner: Any, other: Any, opened: list[SpecTui]
+    ) -> None:
+        call_command("notes", "--tui", as_user=str(owner.pk), impersonator=str(other.pk))
         assert opened[0].principal == Impersonating(actor=other, subject=owner)
 
     @pytest.mark.parametrize("value", ["999", ""], ids=["no-row", "empty"])

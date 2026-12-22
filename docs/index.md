@@ -279,10 +279,9 @@ $ echo $?
 - **It is looked up by `resolve_as_user` too**, so an override answers for both
   people. One that names nobody, an empty value included, ends the run with
   exit status 5, and never runs it with nobody on record.
-- **Through `call_command` it is an argument, not a keyword**:
-  `call_command("notes", "sign-off", "--as-user", "2", "--impersonator", "1")`.
-  Django hands `impersonator="1"` to the options before the spec name, so it is
-  refused as a `CommandError`.
+- **Through `call_command` both are arguments or keywords**:
+  `call_command("notes", "sign-off", as_user="2", impersonator="1")` runs the
+  first line above.
 - **`--as-user` alone asks no policy**, so a runbook written before the option
   runs as it did. The policy catches mistakes; someone who can run `manage.py`
   can leave the option out.

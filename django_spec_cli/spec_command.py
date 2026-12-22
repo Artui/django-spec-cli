@@ -229,13 +229,11 @@ class SpecCommand(BaseCommand):
         )
         parser.add_argument(
             "--as-user",
-            dest="tui_as_user",
             metavar="USER",
             help="With --tui: the user every spec on the screens runs as.",
         )
         parser.add_argument(
             "--impersonator",
-            dest="tui_impersonator",
             metavar="USER",
             help="With --tui: who is really running every spec there as the --as-user user.",
         )
@@ -360,8 +358,6 @@ class SpecCommand(BaseCommand):
                 if not self._entries
                 else "name a spec to run, or pass --explain. --help lists the specs."
             )
-        if options["tui_impersonator"] is not None:
-            self._parser.error("--impersonator goes after the spec name, beside --as-user.")
         entry = self._entries[name]
         refusal = self._declaration_refusal(entry)
         if refusal is not None:
@@ -457,7 +453,7 @@ class SpecCommand(BaseCommand):
     def _tui(self, name: str | None, options: Mapping[str, Any]) -> None:
         if name is not None or options["explain"]:
             self._parser.error("--tui runs no spec from the command line; leave out the spec name.")
-        if options["tui_as_user"] is None:
+        if options["as_user"] is None:
             self._parser.error("--tui needs --as-user USER, the user every spec there runs as.")
         try:
             # Textual is the ``[tui]`` extra's, so only ``--tui`` imports it (rule 4).
@@ -470,7 +466,7 @@ class SpecCommand(BaseCommand):
             ) from error
         css = self._tui_css()
         try:
-            principal = self._principal(options["tui_as_user"], options["tui_impersonator"])
+            principal = self._principal(options["as_user"], options["impersonator"])
         except PrincipalUnavailable as error:
             raise CommandError(refusal_text(error), returncode=int(exit_code_for(error))) from error
         refusals = {
@@ -539,7 +535,7 @@ class _Specs(argparse._SubParsersAction):
         values: Any,
         option_string: str | None = None,
     ) -> None:
-        named = {"--as-user": namespace.tui_as_user, "--impersonator": namespace.tui_impersonator}
+        named = {"--as-user": namespace.as_user, "--impersonator": namespace.impersonator}
         early = [option for option, value in named.items() if value is not None]
         if early and not namespace.tui:
             parser.error(
