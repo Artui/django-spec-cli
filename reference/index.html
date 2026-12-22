@@ -1100,8 +1100,8 @@ and a command naming none is refused then, as <code>ImproperlyConfigured</code>.
 whose callables read one. <code>server_arguments</code> names the arguments the
 command supplies, or keeps from the command line, for the spec of each
 registry entry it is keyed by (below).</p>
-<p>It is run as <code>manage.py &lt;command&gt; &lt;spec&gt; --as-user USER [--json|--table]
-[--option value ...]</code>, or <code>manage.py &lt;command&gt; --explain</code>:</p>
+<p>It is run as <code>manage.py &lt;command&gt; &lt;spec&gt; --as-user USER [--impersonator USER]
+[--json|--table] [--option value ...]</code>, or <code>manage.py &lt;command&gt; --explain</code>:</p>
 <ul>
 <li><strong>One subcommand per registry entry</strong>, named after the entry with each
   <code>_</code> shown as <code>-</code>. Its options are the spec's parameters, as
@@ -1126,6 +1126,15 @@ registry entry it is keyed by (below).</p>
   and the user it returns is the principal <code>dispatch</code> runs the spec
   for, with the permission checks enforced: the command passes no
   <code>Grant</code>, and opens no transaction of its own.</li>
+<li><strong><code>--impersonator</code> names who is really running it</strong>, looked up as
+  <code>--as-user</code> is. With it the principal is the kernel's
+  <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.types.impersonating.Impersonating"><code>Impersonating</code></a>:
+  the spec runs as the <code>--as-user</code> user, a callable declaring
+  <code>impersonator</code> is handed the other, and the project's
+  <code>SERVICE_SPECS_IMPERSONATION_POLICY</code> is asked first. A policy that is
+  unset or refuses, or a spec with <code>allow_impersonation=False</code>, ends the
+  run with <code>ExitCode.NOT_PERMITTED</code>. Without the option no policy is
+  asked and <code>impersonator</code> is <code>None</code>.</li>
 <li>The result goes through the spec's presenter and is written as a table
   or as JSON Lines: <code>--table</code> and <code>--json</code> choose, then the
   <code>SPEC_CLI_OUTPUT</code> setting, then whether stdout is a
@@ -1163,7 +1172,7 @@ registry entry it is keyed by (below).</p>
   for one of the spec's <code>context_arguments</code>, or by
   <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.dispatch.check_server_arguments.check_server_arguments"><code>check_server_arguments</code></a>
   for a name or a value that cannot hold.</li>
-<li><strong><code>--tui --as-user USER</code></strong> opens the terminal screens over every spec,
+<li><strong><code>--tui --as-user USER [--impersonator USER]</code></strong> opens the terminal screens over every spec,
   with the <code>tui</code> extra installed. <code>tui_css</code> names a Textual stylesheet
   they are styled with, a path read against the directory of the module
   declaring the command, as Textual reads an App's <code>CSS_PATH</code>; one that
@@ -1173,9 +1182,10 @@ registry entry it is keyed by (below).</p>
 </ul>
 <p>The command is a mistake-prevention and attribution surface, <strong>never an
 authorization boundary</strong>: whoever can run <code>manage.py</code> can run any code
-the project can, and names any user they like with <code>--as-user</code>. What
-it guarantees is that a run is attributed to a user and checked against
-the permissions that user holds.</p>
+the project can, and names any user they like with <code>--as-user</code> or
+<code>--impersonator</code>, or leaves the second out. What it guarantees is that a
+run is attributed to a user and checked against the permissions that user
+holds.</p>
 <p>Sync only: it dispatches with <code>dispatch</code>, never <code>adispatch</code>.</p>
 
 
@@ -1259,7 +1269,8 @@ entries are one subcommand, <code>a_b</code> and <code>a-b</code>; or a spec
 parameter maps to an option the command owns - <code>--as-user</code>,
 <code>--json</code>, <code>--table</code>, or one of Django's own, such as
 <code>--settings</code>, which <code>manage.py</code> reads from anywhere on
-the line.</p>
+the line. The kernel refuses a parameter named
+<code>impersonator</code> itself, before an option is made of it.</p>
               </div>
             </td>
           </tr>
@@ -1284,7 +1295,8 @@ the line.</p>
 
     <div class="doc doc-contents ">
 
-        <p>The user <code>--as-user VALUE</code> names, or <code>PrincipalUnavailable</code>.</p>
+        <p>The user <code>--as-user VALUE</code> or <code>--impersonator VALUE</code> names, or
+<code>PrincipalUnavailable</code>.</p>
 <p>By primary key, through
 <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.authorization.resolve_principal.resolve_principal"><code>resolve_principal</code></a>,
 which refuses a missing row, a malformed key and a deactivated
@@ -1297,7 +1309,8 @@ else an override raises is a bug in the lookup, and propagates. An
 override need not refuse a deactivated user itself: <code>dispatch</code>
 refuses one whatever the lookup returns. A lookup answering <code>None</code>
 or an anonymous user is refused the same way, by the command, and so is
-the kernel's <code>ActingFor</code>: a run is made as one user. There is
+the kernel's <code>ActingFor</code> or <code>Impersonating</code>: each option names one
+person, and the command pairs the two itself. There is
 no fallback to an anonymous user and no user of the command's own.</p>
 
 

@@ -391,6 +391,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The user a run is made as">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#impersonator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who is really running it: --impersonator
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -623,6 +640,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The user a run is made as">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#impersonator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who is really running it: --impersonator
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -741,13 +775,13 @@ nothing else.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip<span class="w"> </span>install<span class="w"> </span>django-spec-cli
 </span></code></pre></div>
 <p>It installs <a href="https://artui.github.io/django-service-specs/"><code>django-service-specs</code></a>, the kernel whose specs it serves,
-from 0.49.0, on Python 3.10 and Django 4.2 or later. The command line was the
+from 0.50.0, on Python 3.11 and Django 4.2 or later. The command line was the
 kernel's <code>commands/</code> subpackage, and moved here so the kernel carries no
 transport.</p>
 <h2 id="what-it-is-not">What it is not<a class="headerlink" href="#what-it-is-not" title="Permanent link">&para;</a></h2>
 <p><strong>The command is not an authorization boundary.</strong> Whoever can run
 <code>manage.py</code> can already run any code the project can, open <code>manage.py shell</code>,
-and name any user they like with <code>--as-user</code>. What the command offers is
+and name any user they like with <code>--as-user</code> or <code>--impersonator</code>. What the command offers is
 mistake prevention and attribution: every run is made as a named user, is
 checked against the permissions that user holds, and records that user
 wherever the operation records who acted. Refusing to run an open spec would
@@ -867,8 +901,8 @@ arrays, takes the same option holding JSON text, the value a JSON caller sends:<
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="go">"Milk"</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="go">"Eggs"</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>add-notes<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--items<span class="w"> </span><span class="s1">'[{"title": "Milk"}'</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="go">usage: manage.py notes add-notes [-h] --as-user USER [--json | --table]</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="go">                                 [--items JSON]</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="go">usage: manage.py notes add-notes [-h] --as-user USER [--impersonator USER]</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="go">                                 [--json | --table] [--items JSON]</span>
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="go">manage.py notes add-notes: error: --items takes JSON text: Expecting ',' delimiter: line 1 column 19 (char 18)</span>
 </span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
 </span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="go">2</span>
@@ -917,10 +951,11 @@ default, and beside a parameter <code>as_user_id</code> a mistyped <code>--as-us
 have been read as that parameter rather than refused. Here every prefix is
 refused, Django's own options' included.</p>
 <p>A spec parameter may not map to an option the command owns: <code>--as-user</code>,
-<code>--json</code>, <code>--table</code>, or one of Django's, such as <code>--verbosity</code> or
+<code>--impersonator</code>, <code>--json</code>, <code>--table</code>, or one of Django's, such as <code>--verbosity</code> or
 <code>--settings</code>. <code>manage.py</code> reads <code>--settings</code> from anywhere on the line, so a
 spec option of that name would configure Django instead. Such a parameter is
-refused with <code>ImproperlyConfigured</code> when the parser is built.</p>
+refused with <code>ImproperlyConfigured</code> when the parser is built. The kernel refuses
+one named <code>impersonator</code> before that, when the spec is declared.</p>
 <h2 id="the-user-a-run-is-made-as">The user a run is made as<a class="headerlink" href="#the-user-a-run-is-made-as" title="Permanent link">&para;</a></h2>
 <p><code>--as-user</code> is required. There is no default user, no system user of the
 command's own, and no fallback to an anonymous user. Its value goes through
@@ -943,8 +978,8 @@ A project whose runbooks name people by username overrides the method:</p>
 the run with exit status 5. Anything else the method raises is a bug in it,
 and propagates with its traceback. An override need not refuse a deactivated
 user itself, since <code>dispatch</code> refuses one whatever the lookup returns. The user is
-one principal: the kernel's <code>ActingFor</code>, a principal acting for another, is refused
-as nobody who can sign in, with exit status 5.</p>
+one principal: the kernel's <code>ActingFor</code>, a principal acting for another, or its
+<code>Impersonating</code> is refused as nobody who can sign in, with exit status 5.</p>
 <p>The command passes no <code>Grant</code>, so the spec's permission checks run for that
 user as they would for a request from them:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>rename-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">2</span><span class="w"> </span>--pk<span class="w"> </span><span class="m">1</span><span class="w"> </span>--title<span class="w"> </span>Final
@@ -952,6 +987,55 @@ user as they would for a request from them:</p>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
 </span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="go">4</span>
 </span></code></pre></div>
+<h3 id="impersonator">Who is really running it: <code>--impersonator</code><a class="headerlink" href="#impersonator" title="Permanent link">&para;</a></h3>
+<p><code>--as-user</code> records the run as that user's own. To run as a customer with the
+staff member on record, name the staff member too:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>sign-off<span class="w"> </span>--as-user<span class="w"> </span><span class="m">2</span><span class="w"> </span>--impersonator<span class="w"> </span><span class="m">1</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="go">"grace, by ada"</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>sign-off<span class="w"> </span>--as-user<span class="w"> </span><span class="m">2</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="go">"grace"</span>
+</span></code></pre></div>
+<p>The run is still the <code>--as-user</code> user's: the permission checks are asked about
+them, and <code>user</code> is them. The other person is handed to a callable that names
+<code>impersonator</code>, which is <code>None</code> without the option:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">sign_off</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">impersonator</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">    </span><span class="sd">"""The name an entry is signed with, and whoever is really behind it."""</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>    <span class="n">name</span> <span class="o">=</span> <span class="n">user</span><span class="o">.</span><span class="n">get_username</span><span class="p">()</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, by </span><span class="si">{</span><span class="n">impersonator</span><span class="o">.</span><span class="n">get_username</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">impersonator</span> <span class="k">else</span> <span class="n">name</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="n">notes</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"sign_off"</span><span class="p">,</span> <span class="n">ServiceSpec</span><span class="p">(</span><span class="n">service</span><span class="o">=</span><span class="n">sign_off</span><span class="p">,</span> <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">IsSignedIn</span><span class="p">()]))</span>
+</span></code></pre></div>
+<p><strong>The project says who may</strong>, with the kernel's
+<a href="https://artui.github.io/django-service-specs/dispatching/#logged-in-as-someone">policy</a>,
+a function its setting names:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># yourapp/policy.py</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">def</span><span class="w"> </span><span class="nf">may_impersonate</span><span class="p">(</span><span class="n">actor</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">subject</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>    <span class="k">return</span> <span class="n">actor</span><span class="o">.</span><span class="n">is_staff</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">subject</span><span class="o">.</span><span class="n">is_staff</span> <span class="ow">or</span> <span class="n">subject</span><span class="o">.</span><span class="n">is_superuser</span><span class="p">)</span>
+</span></code></pre></div>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># settings.py</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="n">SERVICE_SPECS_IMPERSONATION_POLICY</span> <span class="o">=</span> <span class="s2">"yourapp.policy.may_impersonate"</span>
+</span></code></pre></div>
+<p>With no policy set, one that refuses, or a spec declaring
+<code>allow_impersonation=False</code>, the run ends with exit status 4:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>sign-off<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--impersonator<span class="w"> </span><span class="m">2</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="go">CommandError: You do not have permission to perform this action.</span>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="go">4</span>
+</span></code></pre></div>
+<ul>
+<li><strong><code>--impersonator</code> needs <code>--as-user</code></strong>, and goes after the spec name as it does.
+  Without it the line is a usage error.</li>
+<li><strong>It is looked up by <code>resolve_as_user</code> too</strong>, so an override answers for both
+  people. One that names nobody, an empty value included, ends the run with
+  exit status 5, and never runs it with nobody on record.</li>
+<li><strong>Through <code>call_command</code> both are arguments or keywords</strong>:
+  <code>call_command("notes", "sign-off", as_user="2", impersonator="1")</code> runs the
+  first line above.</li>
+<li><strong><code>--as-user</code> alone asks no policy</strong>, so a runbook written before the option
+  runs as it did. The policy catches mistakes; someone who can run <code>manage.py</code>
+  can leave the option out.</li>
+</ul>
 <h2 id="output">Output<a class="headerlink" href="#output" title="Permanent link">&para;</a></h2>
 <p>A run's result goes through the spec's presenter, then is written in one of
 two formats, decided in this order:</p>
@@ -963,13 +1047,13 @@ two formats, decided in this order:</p>
 </ol>
 <p>That last step means an interactive run and CI print different things by
 default, which is what the flag and the setting are for:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>list-notes<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--json
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="go">{"id":1,"title":"Final"}</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="go">{"id":2,"title":"Shopping"}</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>list-notes<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--table
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="go">id  title</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="go"> 1  Final</span>
-</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="go"> 2  Shopping</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>list-notes<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--json
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="go">{"id":1,"title":"Final"}</span>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="go">{"id":2,"title":"Shopping"}</span>
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>list-notes<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--table
+</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="go">id  title</span>
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="go"> 1  Final</span>
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="go"> 2  Shopping</span>
 </span></code></pre></div>
 <p>The table's columns come from the spec's <code>Output</code>, never from the first row;
 see <a class="autorefs autorefs-internal" title="render_table" href="reference/#django_spec_cli.render.render_table.render_table"><code>render_table</code></a>
@@ -988,12 +1072,12 @@ cell, so <code>--table</code> on a large result holds all of it in memory.</p>
 file's bytes, never JSON Lines or a table. Its subcommand takes
 <code>--output-file PATH</code>, and without it the bytes go to stdout. <code>export-note</code>
 above is one, writing a note's title as a text file:</p>
-<div class="language-shell highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>$<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>export-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--note<span class="w"> </span><span class="m">2</span><span class="w"> </span>&gt;<span class="w"> </span>note-2.txt
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>note-2.txt<span class="w"> </span><span class="o">(</span>text/plain,<span class="w"> </span><span class="m">8</span><span class="w"> </span>bytes<span class="o">)</span>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>$<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>export-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--note<span class="w"> </span><span class="m">2</span><span class="w"> </span>--output-file<span class="w"> </span>note-2.txt
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>note-2.txt<span class="w"> </span><span class="o">(</span>text/plain,<span class="w"> </span><span class="m">8</span><span class="w"> </span>bytes<span class="o">)</span>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>$<span class="w"> </span>cat<span class="w"> </span>note-2.txt
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>Shopping
+<div class="language-shell highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>$<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>export-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--note<span class="w"> </span><span class="m">2</span><span class="w"> </span>&gt;<span class="w"> </span>note-2.txt
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>note-2.txt<span class="w"> </span><span class="o">(</span>text/plain,<span class="w"> </span><span class="m">8</span><span class="w"> </span>bytes<span class="o">)</span>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>$<span class="w"> </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>export-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--note<span class="w"> </span><span class="m">2</span><span class="w"> </span>--output-file<span class="w"> </span>note-2.txt
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>note-2.txt<span class="w"> </span><span class="o">(</span>text/plain,<span class="w"> </span><span class="m">8</span><span class="w"> </span>bytes<span class="o">)</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>$<span class="w"> </span>cat<span class="w"> </span>note-2.txt
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>Shopping
 </span></code></pre></div>
 <ul>
 <li><strong>At a terminal, <code>--output-file</code> is required.</strong> Binary on a terminal is never
@@ -1092,20 +1176,20 @@ branch on:</p>
 <p><a class="autorefs autorefs-internal" title="exit_code_for" href="reference/#django_spec_cli.exit_code_for.exit_code_for"><code>exit_code_for</code></a>
 is the mapping, for a project that runs specs from a command of its own.</p>
 <p>An invalid argument prints one line per refused field, after its path:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>rename-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--pk<span class="w"> </span><span class="m">1</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="go">CommandError: Invalid arguments.</span>
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="go">title: This field is required.</span>
-</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
-</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="go">3</span>
-</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>rename-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--pk<span class="w"> </span>one<span class="w"> </span>--title<span class="w"> </span>Final
-</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="go">CommandError: Invalid arguments.</span>
-</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="go">pk: Enter a whole number.</span>
-</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
-</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="go">3</span>
-</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>rename-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--pk<span class="w"> </span><span class="m">99</span><span class="w"> </span>--title<span class="w"> </span>Final
-</span><span id="__span-11-12"><a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="go">CommandError: Not found.</span>
-</span><span id="__span-11-13"><a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
-</span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a><span class="go">6</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>rename-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--pk<span class="w"> </span><span class="m">1</span>
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="go">CommandError: Invalid arguments.</span>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="go">title: This field is required.</span>
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="go">3</span>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>rename-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--pk<span class="w"> </span>one<span class="w"> </span>--title<span class="w"> </span>Final
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="go">CommandError: Invalid arguments.</span>
+</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="go">pk: Enter a whole number.</span>
+</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
+</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="go">3</span>
+</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>rename-note<span class="w"> </span>--as-user<span class="w"> </span><span class="m">1</span><span class="w"> </span>--pk<span class="w"> </span><span class="m">99</span><span class="w"> </span>--title<span class="w"> </span>Final
+</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="go">CommandError: Not found.</span>
+</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="gp">$ </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
+</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a><span class="go">6</span>
 </span></code></pre></div>
 <p>A command line cannot ask a question, so <code>AdditionalInputRequired</code> ends the
 run with code 8 and names the options its <code>schema</code> asks for. The operator, or
@@ -1116,14 +1200,14 @@ printed, with the code as its <code>returncode</code>. A malformed command line 
 <code>returncode</code> 1 rather than 2.</p>
 <h2 id="open-specs-explain">Open specs: <code>--explain</code> and the system check<a class="headerlink" href="#open-specs-explain" title="Permanent link">&para;</a></h2>
 <p><code>whoami</code> is open to every active user, which is what it is for:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>whoami<span class="w"> </span>--as-user<span class="w"> </span><span class="m">2</span><span class="w"> </span>--json
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="go">"grace"</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>whoami<span class="w"> </span>--as-user<span class="w"> </span><span class="m">2</span><span class="w"> </span>--json
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="go">"grace"</span>
 </span></code></pre></div>
 <p><code>--explain</code> runs no spec. It prints one line for each spec the command serves
 that <a href="https://artui.github.io/django-service-specs/registry/#open-specs-reported">authorizes nothing</a>, every check it
 declares being <code>Unrestricted</code>:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>--explain
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="go">'whoami' in manage.py notes authorizes nothing: every permission check it declares is Unrestricted, so any active user named by --as-user may run it.</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="gp">$ </span>python<span class="w"> </span>manage.py<span class="w"> </span>notes<span class="w"> </span>--explain
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="go">'whoami' in manage.py notes authorizes nothing: every permission check it declares is Unrestricted, so any active user named by --as-user may run it.</span>
 </span></code></pre></div>
 <p>Listing <code>"django_spec_cli"</code> in <code>INSTALLED_APPS</code> reports the same
 sentence from <code>manage.py check</code>, as <code>django_spec_cli.W001</code>, once per
@@ -1158,33 +1242,33 @@ ends with the same sentence as <code>ImproperlyConfigured</code> whatever was se
 refuses under the command's <code>pool_seeds</code>.</p>
 <p>A <code>Parameter</code> is optional unless it says <code>required=True</code>, so a read declared
 plainly over a keyword with no default is one such declaration:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">retitle</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>    <span class="k">return</span> <span class="n">title</span>
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>
-</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
-</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="n">drafts</span> <span class="o">=</span> <span class="n">SpecRegistry</span><span class="p">()</span>
-</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="n">drafts</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
-</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    <span class="s2">"retitle"</span><span class="p">,</span>
-</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>    <span class="n">ServiceSpec</span><span class="p">(</span>
-</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>        <span class="n">service</span><span class="o">=</span><span class="n">retitle</span><span class="p">,</span>
-</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>        <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">IsSignedIn</span><span class="p">()],</span>
-</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>        <span class="c1"># Optional, as a Parameter is unless it says otherwise, over a keyword</span>
-</span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>        <span class="c1"># with no default: a call leaving it out could not run, so the kernel's</span>
-</span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a>        <span class="c1"># check_seeds refuses the spec, and manage.py check reports it as</span>
-</span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a>        <span class="c1"># django_spec_cli.W004.</span>
-</span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a>        <span class="n">reads</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">Parameter</span><span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"string"</span><span class="p">)),</span>
-</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a>    <span class="p">),</span>
-</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="p">)</span>
-</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a>
-</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a>
-</span><span id="__span-14-20"><a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="c1"># yourapp/management/commands/drafts.py</span>
-</span><span id="__span-14-21"><a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a><span class="k">class</span><span class="w"> </span><span class="nc">Drafts</span><span class="p">(</span><span class="n">SpecCommand</span><span class="p">):</span>
-</span><span id="__span-14-22"><a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a>    <span class="n">registry</span> <span class="o">=</span> <span class="n">drafts</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">retitle</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>    <span class="k">return</span> <span class="n">title</span>
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>
+</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">drafts</span> <span class="o">=</span> <span class="n">SpecRegistry</span><span class="p">()</span>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="n">drafts</span><span class="o">.</span><span class="n">register</span><span class="p">(</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>    <span class="s2">"retitle"</span><span class="p">,</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>    <span class="n">ServiceSpec</span><span class="p">(</span>
+</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a>        <span class="n">service</span><span class="o">=</span><span class="n">retitle</span><span class="p">,</span>
+</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a>        <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">IsSignedIn</span><span class="p">()],</span>
+</span><span id="__span-19-11"><a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a>        <span class="c1"># Optional, as a Parameter is unless it says otherwise, over a keyword</span>
+</span><span id="__span-19-12"><a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a>        <span class="c1"># with no default: a call leaving it out could not run, so the kernel's</span>
+</span><span id="__span-19-13"><a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a>        <span class="c1"># check_seeds refuses the spec, and manage.py check reports it as</span>
+</span><span id="__span-19-14"><a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a>        <span class="c1"># django_spec_cli.W004.</span>
+</span><span id="__span-19-15"><a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a>        <span class="n">reads</span><span class="o">=</span><span class="n">Parameters</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">Parameter</span><span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">"string"</span><span class="p">)),</span>
+</span><span id="__span-19-16"><a id="__codelineno-19-16" name="__codelineno-19-16" href="#__codelineno-19-16"></a>    <span class="p">),</span>
+</span><span id="__span-19-17"><a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a><span class="p">)</span>
+</span><span id="__span-19-18"><a id="__codelineno-19-18" name="__codelineno-19-18" href="#__codelineno-19-18"></a>
+</span><span id="__span-19-19"><a id="__codelineno-19-19" name="__codelineno-19-19" href="#__codelineno-19-19"></a>
+</span><span id="__span-19-20"><a id="__codelineno-19-20" name="__codelineno-19-20" href="#__codelineno-19-20"></a><span class="c1"># yourapp/management/commands/drafts.py</span>
+</span><span id="__span-19-21"><a id="__codelineno-19-21" name="__codelineno-19-21" href="#__codelineno-19-21"></a><span class="k">class</span><span class="w"> </span><span class="nc">Drafts</span><span class="p">(</span><span class="n">SpecCommand</span><span class="p">):</span>
+</span><span id="__span-19-22"><a id="__codelineno-19-22" name="__codelineno-19-22" href="#__codelineno-19-22"></a>    <span class="n">registry</span> <span class="o">=</span> <span class="n">drafts</span>
 </span></code></pre></div>
 <p><code>manage.py check</code> reports it as <code>django_spec_cli.W004</code>, and
 <code>manage.py drafts retitle --as-user 1 --title Final</code> is refused with the same
 sentence:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>'retitle' in manage.py drafts cannot run as declared, and a run of it is refused: ServiceSpec.service requires the keyword(s) ['title'], declared as optional reads that nothing else fills, so a call leaving one out is refused as missing. Declare the read required, or give the keyword a default.
+<div class="language-text highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>'retitle' in manage.py drafts cannot run as declared, and a run of it is refused: ServiceSpec.service requires the keyword(s) ['title'], declared as optional reads that nothing else fills, so a call leaving one out is refused as missing. Declare the read required, or give the keyword a default.
 </span></code></pre></div>
 <p>All three are warnings, so a spec nobody runs never stops <code>migrate</code>, and
 <code>SILENCED_SYSTEM_CHECKS</code> silences one by id. Silencing <code>W004</code> hides the report
@@ -1214,18 +1298,18 @@ and stamped last with this package's transport name, the plain string <code>"cli
 exported as <code>django_spec_cli.CLI_TRANSPORT</code>. Read it with the kernel's
 <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.types.call_transport.call_transport"><code>call_transport</code></a>,
 or compare <code>call_context["transport"] == "cli"</code> with nothing imported:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">where</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">call_context</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">    </span><span class="sd">"""The transport this call came over, as its context says."""</span>
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>    <span class="k">return</span> <span class="n">call_transport</span><span class="p">(</span><span class="n">call_context</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"in-process"</span>
-</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>
-</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>
-</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="n">where_registry</span> <span class="o">=</span> <span class="n">SpecRegistry</span><span class="p">()</span>
-</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="n">where_registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"where"</span><span class="p">,</span> <span class="n">ServiceSpec</span><span class="p">(</span><span class="n">service</span><span class="o">=</span><span class="n">where</span><span class="p">,</span> <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">IsSignedIn</span><span class="p">()]))</span>
-</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>
-</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>
-</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="c1"># yourapp/management/commands/where.py</span>
-</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="k">class</span><span class="w"> </span><span class="nc">Where</span><span class="p">(</span><span class="n">SpecCommand</span><span class="p">):</span>
-</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>    <span class="n">registry</span> <span class="o">=</span> <span class="n">where_registry</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">where</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">call_context</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">    </span><span class="sd">"""The transport this call came over, as its context says."""</span>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>    <span class="k">return</span> <span class="n">call_transport</span><span class="p">(</span><span class="n">call_context</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"in-process"</span>
+</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>
+</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>
+</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="n">where_registry</span> <span class="o">=</span> <span class="n">SpecRegistry</span><span class="p">()</span>
+</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="n">where_registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"where"</span><span class="p">,</span> <span class="n">ServiceSpec</span><span class="p">(</span><span class="n">service</span><span class="o">=</span><span class="n">where</span><span class="p">,</span> <span class="n">permissions</span><span class="o">=</span><span class="p">[</span><span class="n">IsSignedIn</span><span class="p">()]))</span>
+</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>
+</span><span id="__span-21-9"><a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a>
+</span><span id="__span-21-10"><a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="c1"># yourapp/management/commands/where.py</span>
+</span><span id="__span-21-11"><a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="k">class</span><span class="w"> </span><span class="nc">Where</span><span class="p">(</span><span class="n">SpecCommand</span><span class="p">):</span>
+</span><span id="__span-21-12"><a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>    <span class="n">registry</span> <span class="o">=</span> <span class="n">where_registry</span>
 </span></code></pre></div>
 <ul>
 <li><strong>One dict per run.</strong> The command builds it ahead of everything it asks of
@@ -1256,7 +1340,7 @@ or compare <code>call_context["transport"] == "cli"</code> with nothing imported
   transport is none.</li>
 <li><strong>Seams.</strong> The value is not configurable: a subclass cannot change what a
   run stamps. What a subclass can supply is <code>resolve_as_user</code>, who the run is
-  made as, <code>server_arguments</code>, the arguments the command answers itself, and
+  made as and by, <code>server_arguments</code>, the arguments the command answers itself, and
   <code>pool_seeds</code>, which adds a keyword to the pool every callable
   may declare, so an entry a project needs in every call is a seed rather
   than a key of the dict.</li>

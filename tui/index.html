@@ -642,6 +642,9 @@ project that never uses the screens never needs it.</p>
   as. It is looked up once, through
   <a class="autorefs autorefs-internal" title="resolve_as_user" href="../reference/#django_spec_cli.spec_command.SpecCommand.resolve_as_user"><code>resolve_as_user</code></a>, so a
   project's override applies, and every call goes through <code>dispatch</code> as that user.</li>
+<li><strong><code>--impersonator USER</code></strong> names who is really running them, looked up the same way.
+  Every call then asks the project's policy, so one it refuses is refused on the screen
+  that made it: see <a href="../#impersonator">running as someone else</a>.</li>
 <li><strong><code>--tui</code> takes no spec name and no <code>--explain</code>.</strong> Either is a usage error, and so is
   leaving out <code>--as-user</code>.</li>
 <li><strong>Without the extra</strong> the command stops with a message naming it.</li>
@@ -847,7 +850,8 @@ ones are hidden or a handle, a choice's display, a parameter's help. How they lo
 <h2 id="what-the-screens-do-not-run">What the screens do not run<a class="headerlink" href="#what-the-screens-do-not-run" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A spec whose result is a file.</strong> Its form names the subcommand that writes it,
-  <code>manage.py &lt;command&gt; &lt;subcommand&gt; --as-user USER --output-file PATH</code>, and runs nothing.</li>
+  <code>manage.py &lt;command&gt; &lt;subcommand&gt; --as-user USER --output-file PATH</code>, and runs nothing.
+  Opened with <code>--impersonator</code>, the screens name that option in the line too.</li>
 <li><strong>A parameter no flat string spells</strong>, an object or a list of rows, which the
   subcommand takes as JSON text (<code>--address '{"city": "x"}'</code>). The form says which, in
   a line under the fields, and sends none of them, unless an action binds one from its
