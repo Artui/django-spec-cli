@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import io
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Annotated, Any
@@ -18,6 +18,8 @@ from django_service_specs import (
     DataclassPresenter,
     DataclassValidator,
     FieldMarking,
+    FilePresenter,
+    Impersonating,
     Parameter,
     Parameters,
     SelectorKind,
@@ -555,6 +557,22 @@ class TestRowActions:
             assert not form.query("#field-pk, #field-note")
             await _run(pilot, form, screen)
             assert _titles(screen)[:2] == ["Note 0", "Note 1 bound"]
+
+    async def test_an_action_s_form_names_an_impersonation_s_actor(
+        self, owner: Any, django_user_model: Any, settings: Any
+    ) -> None:
+        settings.SERVICE_SPECS_IMPERSONATION_POLICY = "tests.tui.utils.staff_may_impersonate"
+        actor = django_user_model(pk=owner.pk + 1, username="sam", is_staff=True)
+        export = replace(archive_spec, presenter=FilePresenter("text/plain"))
+        listed = replace(acting.get("my_notes").spec, affordances={"archive": export})
+        registry = SpecRegistry()
+        registry.register("my_notes", listed)
+        registry.register("archive_note", export)
+        app = app_over(registry, Impersonating(actor=actor, subject=owner))
+        async with app.run_test() as pilot:
+            form = await _act(pilot, await _open(app, pilot, "my-notes"))
+            shown = str(form.query_one("#file", Static).render())
+            assert "--as-user USER --impersonator USER --output-file PATH" in shown
 
     async def test_a_success_reloads_the_list(self, owner: Any) -> None:
         app = app_over(acting, owner)

@@ -11,6 +11,7 @@ from django_service_specs import (
     ContextArguments,
     DataclassPresenter,
     FilePresenter,
+    Impersonating,
     Parameter,
     Parameters,
     SelectorKind,
@@ -372,3 +373,11 @@ class TestAFileSpec:
             )
             assert not screen.armed
             assert _text(screen, "#result") == ""
+
+    async def test_the_line_it_names_keeps_an_impersonation_s_actor(self) -> None:
+        app = app_over(registry, Impersonating(actor=AnonymousUser(), subject=AnonymousUser()))
+        async with app.run_test() as pilot:
+            screen = await _open(app, pilot, "export")
+            assert _text(screen, "#file").endswith(
+                "export --as-user USER --impersonator USER --output-file PATH"
+            )

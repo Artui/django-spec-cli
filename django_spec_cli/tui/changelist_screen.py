@@ -73,6 +73,7 @@ class ChangelistScreen(Screen[None]):
         server_arguments: Mapping[str, ServerArguments],
         command: str,
         call: Callable[..., Worker[Any]],
+        run_as: str = "--as-user USER",
     ) -> None:
         super().__init__()
         self.subcommand = subcommand
@@ -85,6 +86,7 @@ class ChangelistScreen(Screen[None]):
         self.arguments: dict[str, Any] = {}
         self._call = call
         self._command = command
+        self._run_as = run_as
         self._pool_seeds = pool_seeds
         self._server_arguments = dict(server_arguments)
         self._registry = SpecRegistry(self.entries.values())
@@ -169,6 +171,7 @@ class ChangelistScreen(Screen[None]):
             server_arguments=self._server_arguments.get(self.entries[subcommand].name),
             command=self._command,
             call=self._call,
+            run_as=self._run_as,
             bound=links[chosen]["arguments"],
             on_success=self.action_reload,
         )

@@ -22,6 +22,9 @@ project that never uses the screens never needs it.
   as. It is looked up once, through
   [`resolve_as_user`][django_spec_cli.spec_command.SpecCommand.resolve_as_user], so a
   project's override applies, and every call goes through `dispatch` as that user.
+- **`--impersonator USER`** names who is really running them, looked up the same way.
+  Every call then asks the project's policy, so one it refuses is refused on the screen
+  that made it: see [running as someone else](index.md#impersonator).
 - **`--tui` takes no spec name and no `--explain`.** Either is a usage error, and so is
   leaving out `--as-user`.
 - **Without the extra** the command stops with a message naming it.
@@ -168,6 +171,7 @@ SpecFormScreen #refusal { color: $warning; }
 
 - **A spec whose result is a file.** Its form names the subcommand that writes it,
   `manage.py <command> <subcommand> --as-user USER --output-file PATH`, and runs nothing.
+  Opened with `--impersonator`, the screens name that option in the line too.
 - **A parameter no flat string spells**, an object or a list of rows, which the
   subcommand takes as JSON text (`--address '{"city": "x"}'`). The form says which, in
   a line under the fields, and sends none of them, unless an action binds one from its

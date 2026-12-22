@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-22
+
+### Added
+
+- **`--impersonator USER`, who is really running the command.** Beside `--as-user`, on every
+  subcommand and with `--tui`, it dispatches the kernel's `Impersonating`: the spec runs as the
+  `--as-user` user, whom the permission checks are asked about, and a callable declaring
+  `impersonator` is handed the other person. It is looked up by `resolve_as_user`, as
+  `--as-user` is.
+  - The project's `SERVICE_SPECS_IMPERSONATION_POLICY` is asked on every such call. With none
+    set, one that refuses, or a spec declaring `allow_impersonation=False`, the run ends with
+    exit 4; under `--tui` the screen shows the refusal.
+  - Without `--as-user` it is a usage error, and a value naming nobody, an empty one included,
+    is exit 5.
+  - `--as-user` alone is unchanged: no policy is asked, and `impersonator` is `None`.
+
+### Fixed
+
+- **`call_command("notes", "whoami", as_user="1")` runs.** `as_user` as a keyword raised a
+  `KeyError` from Django, with a spec name and with `--tui`; only the `"--as-user", "1"` form
+  worked.
+
+### Changed
+
+- **Requires `django-service-specs>=0.50.0`** (from 0.49.0), for `Impersonating`. The kernel now
+  reserves the name `impersonator`, so a spec parameter of that name is refused when the spec is
+  declared; rename it. A callable that declares `impersonator` with a default is handed the
+  actor or `None`, never its default.
+- A `resolve_as_user` override is called for `--impersonator` too, once for each person.
+
 ### Removed
 
 - **Python 3.10.** `requires-python` is `>=3.11`; Python 3.10 reached its end of life in
@@ -392,7 +422,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `django-service-specs>=0.10.0`, the first kernel release with every name the
   command reads at its root.
 
-[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Artui/django-spec-cli/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Artui/django-spec-cli/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Artui/django-spec-cli/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Artui/django-spec-cli/compare/v0.8.1...v0.9.0

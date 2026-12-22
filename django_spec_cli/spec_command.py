@@ -14,6 +14,7 @@ from django_service_specs import (
     DEFAULT_POOL_SEEDS,
     DispatchError,
     FilePresenter,
+    Impersonating,
     Parameters,
     PoolSeeds,
     PrincipalUnavailable,
@@ -47,7 +48,7 @@ from django_spec_cli.report.unguarded_message import unguarded_message
 from django_spec_cli.report.utils import refused_message
 from django_spec_cli.types.exit_code import ExitCode
 
-_OWN_OPTIONS = frozenset({"--as-user", "--json", "--table"})
+_OWN_OPTIONS = frozenset({"--as-user", "--impersonator", "--json", "--table"})
 """The options every subcommand owns, which no spec parameter may map to."""
 
 _OUTPUT_FILE = "--output-file"
@@ -71,8 +72,8 @@ class SpecCommand(BaseCommand):
     command supplies, or keeps from the command line, for the spec of each
     registry entry it is keyed by (below).
 
-    It is run as ``manage.py <command> <spec> --as-user USER [--json|--table]
-    [--option value ...]``, or ``manage.py <command> --explain``:
+    It is run as ``manage.py <command> <spec> --as-user USER [--impersonator USER]
+    [--json|--table] [--option value ...]``, or ``manage.py <command> --explain``:
 
     - **One subcommand per registry entry**, named after the entry with each
       ``_`` shown as ``-``. Its options are the spec's parameters, as
@@ -97,6 +98,15 @@ class SpecCommand(BaseCommand):
       and the user it returns is the principal ``dispatch`` runs the spec
       for, with the permission checks enforced: the command passes no
       ``Grant``, and opens no transaction of its own.
+    - **``--impersonator`` names who is really running it**, looked up as
+      ``--as-user`` is. With it the principal is the kernel's
+      [`Impersonating`][django_service_specs.types.impersonating.Impersonating]:
+      the spec runs as the ``--as-user`` user, a callable declaring
+      ``impersonator`` is handed the other, and the project's
+      ``SERVICE_SPECS_IMPERSONATION_POLICY`` is asked first. A policy that is
+      unset or refuses, or a spec with ``allow_impersonation=False``, ends the
+      run with ``ExitCode.NOT_PERMITTED``. Without the option no policy is
+      asked and ``impersonator`` is ``None``.
     - The result goes through the spec's presenter and is written as a table
       or as JSON Lines: ``--table`` and ``--json`` choose, then the
       ``SPEC_CLI_OUTPUT`` setting, then whether stdout is a
@@ -134,7 +144,7 @@ class SpecCommand(BaseCommand):
       for one of the spec's ``context_arguments``, or by
       [`check_server_arguments`][django_service_specs.dispatch.check_server_arguments.check_server_arguments]
       for a name or a value that cannot hold.
-    - **``--tui --as-user USER``** opens the terminal screens over every spec,
+    - **``--tui --as-user USER [--impersonator USER]``** opens the terminal screens over every spec,
       with the ``tui`` extra installed. ``tui_css`` names a Textual stylesheet
       they are styled with, a path read against the directory of the module
       declaring the command, as Textual reads an App's ``CSS_PATH``; one that
@@ -144,9 +154,10 @@ class SpecCommand(BaseCommand):
 
     The command is a mistake-prevention and attribution surface, **never an
     authorization boundary**: whoever can run ``manage.py`` can run any code
-    the project can, and names any user they like with ``--as-user``. What
-    it guarantees is that a run is attributed to a user and checked against
-    the permissions that user holds.
+    the project can, and names any user they like with ``--as-user`` or
+    ``--impersonator``, or leaves the second out. What it guarantees is that a
+    run is attributed to a user and checked against the permissions that user
+    holds.
 
     Sync only: it dispatches with ``dispatch``, never ``adispatch``.
     """
@@ -187,7 +198,8 @@ class SpecCommand(BaseCommand):
                 parameter maps to an option the command owns - ``--as-user``,
                 ``--json``, ``--table``, or one of Django's own, such as
                 ``--settings``, which ``manage.py`` reads from anywhere on
-                the line.
+                the line. The kernel refuses a parameter named
+                ``impersonator`` itself, before an option is made of it.
         """
         registry = getattr(self, "registry", None)
         if not isinstance(registry, SpecRegistry):
@@ -217,9 +229,13 @@ class SpecCommand(BaseCommand):
         )
         parser.add_argument(
             "--as-user",
-            dest="tui_as_user",
             metavar="USER",
             help="With --tui: the user every spec on the screens runs as.",
+        )
+        parser.add_argument(
+            "--impersonator",
+            metavar="USER",
+            help="With --tui: who is really running every spec there as the --as-user user.",
         )
         subparsers = parser.add_subparsers(
             dest="spec_name", metavar="spec", title="specs", action=_Specs
@@ -264,6 +280,13 @@ class SpecCommand(BaseCommand):
                 metavar="USER",
                 help="The user the operation runs as, and is checked and recorded for.",
             )
+            subparser.add_argument(
+                "--impersonator",
+                dest="impersonator",
+                metavar="USER",
+                help="Who is really running it as the --as-user user, where the project's "
+                "impersonation policy allows it.",
+            )
             # A file spec keeps both unlisted and ungrouped: 3.12.0 asserts on a hidden group.
             formats = subparser if file is not None else subparser.add_mutually_exclusive_group()
             formats.add_argument(
@@ -297,7 +320,8 @@ class SpecCommand(BaseCommand):
             add_spec_arguments(subparser, parameters, reserved=reserved | {_OUTPUT_FILE})
 
     def resolve_as_user(self, value: str) -> Any:
-        """The user ``--as-user VALUE`` names, or ``PrincipalUnavailable``.
+        """The user ``--as-user VALUE`` or ``--impersonator VALUE`` names, or
+        ``PrincipalUnavailable``.
 
         By primary key, through
         [`resolve_principal`][django_service_specs.authorization.resolve_principal.resolve_principal],
@@ -312,7 +336,8 @@ class SpecCommand(BaseCommand):
         override need not refuse a deactivated user itself: ``dispatch``
         refuses one whatever the lookup returns. A lookup answering ``None``
         or an anonymous user is refused the same way, by the command, and so is
-        the kernel's ``ActingFor``: a run is made as one user. There is
+        the kernel's ``ActingFor`` or ``Impersonating``: each option names one
+        person, and the command pairs the two itself. There is
         no fallback to an anonymous user and no user of the command's own.
         """
         return resolve_principal(value)
@@ -355,7 +380,7 @@ class SpecCommand(BaseCommand):
         else:
             sink = self._file_sink(name, options, stdout)
         try:
-            principal = self._principal(options["as_user"])
+            principal = self._principal(options["as_user"], options["impersonator"])
             result = dispatch(
                 entry.spec,
                 principal=principal,
@@ -399,12 +424,19 @@ class SpecCommand(BaseCommand):
             return error
         return self._refused_by_declaration.get(entry.name)
 
-    def _principal(self, as_user: str) -> Any:
-        principal = self.resolve_as_user(as_user)
+    def _principal(self, as_user: str, impersonator: str | None) -> Any:
+        subject = self._person(as_user)
+        # ``is None``: an empty value names nobody, and must not run the call with no actor.
+        if impersonator is None:
+            return subject
+        return Impersonating(actor=self._person(impersonator), subject=subject)
+
+    def _person(self, value: str) -> Any:
+        person = self.resolve_as_user(value)
         # A lookup answering ``None`` is refused: ``filter(...).first()`` answers it for a typo.
-        if principal is None or not getattr(principal, "is_authenticated", False):
-            raise PrincipalUnavailable(f"The user {as_user!r} resolved to nobody who can sign in.")
-        return principal
+        if person is None or not getattr(person, "is_authenticated", False):
+            raise PrincipalUnavailable(f"The user {value!r} resolved to nobody who can sign in.")
+        return person
 
     def _tui_css(self) -> Path | None:
         if self.tui_css is None:
@@ -421,7 +453,7 @@ class SpecCommand(BaseCommand):
     def _tui(self, name: str | None, options: Mapping[str, Any]) -> None:
         if name is not None or options["explain"]:
             self._parser.error("--tui runs no spec from the command line; leave out the spec name.")
-        if options["tui_as_user"] is None:
+        if options["as_user"] is None:
             self._parser.error("--tui needs --as-user USER, the user every spec there runs as.")
         try:
             # Textual is the ``[tui]`` extra's, so only ``--tui`` imports it.
@@ -434,7 +466,7 @@ class SpecCommand(BaseCommand):
             ) from error
         css = self._tui_css()
         try:
-            principal = self._principal(options["tui_as_user"])
+            principal = self._principal(options["as_user"], options["impersonator"])
         except PrincipalUnavailable as error:
             raise CommandError(refusal_text(error), returncode=int(exit_code_for(error))) from error
         refusals = {
@@ -494,7 +526,7 @@ class SpecCommand(BaseCommand):
 
 
 class _Specs(argparse._SubParsersAction):
-    """The specs, refusing a ``--as-user`` before the spec name, which only ``--tui`` reads."""
+    """The specs, refusing a user option before the spec name, which only ``--tui`` reads."""
 
     def __call__(
         self,
@@ -503,11 +535,13 @@ class _Specs(argparse._SubParsersAction):
         values: Any,
         option_string: str | None = None,
     ) -> None:
-        if namespace.tui_as_user is not None and not namespace.tui:
+        named = {"--as-user": namespace.as_user, "--impersonator": namespace.impersonator}
+        early = [option for option, value in named.items() if value is not None]
+        if early and not namespace.tui:
             parser.error(
-                f"--as-user goes after the spec name: manage.py "
+                f"{early[0]} goes after the spec name: manage.py "
                 f"{parser.prog.rpartition(' ')[2]} {values[0]} "
-                f"--as-user {namespace.tui_as_user}"
+                + " ".join(f"{option} {named[option]}" for option in early)
             )
         super().__call__(parser, namespace, values, option_string)
 

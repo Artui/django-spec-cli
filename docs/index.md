@@ -27,7 +27,7 @@ pip install django-spec-cli
 ```
 
 It installs [`django-service-specs`](https://artui.github.io/django-service-specs/), the kernel whose specs it serves,
-from 0.49.0, on Python 3.11 and Django 4.2 or later. The command line was the
+from 0.50.0, on Python 3.11 and Django 4.2 or later. The command line was the
 kernel's `commands/` subpackage, and moved here so the kernel carries no
 transport.
 
@@ -35,7 +35,7 @@ transport.
 
 **The command is not an authorization boundary.** Whoever can run
 `manage.py` can already run any code the project can, open `manage.py shell`,
-and name any user they like with `--as-user`. What the command offers is
+and name any user they like with `--as-user` or `--impersonator`. What the command offers is
 mistake prevention and attribution: every run is made as a named user, is
 checked against the permissions that user holds, and records that user
 wherever the operation records who acted. Refusing to run an open spec would
@@ -133,8 +133,8 @@ $ python manage.py notes add-notes --as-user 1 --items '[{"title": "Milk"}, {"ti
 "Milk"
 "Eggs"
 $ python manage.py notes add-notes --as-user 1 --items '[{"title": "Milk"}'
-usage: manage.py notes add-notes [-h] --as-user USER [--json | --table]
-                                 [--items JSON]
+usage: manage.py notes add-notes [-h] --as-user USER [--impersonator USER]
+                                 [--json | --table] [--items JSON]
 manage.py notes add-notes: error: --items takes JSON text: Expecting ',' delimiter: line 1 column 19 (char 18)
 $ echo $?
 2
@@ -188,10 +188,11 @@ have been read as that parameter rather than refused. Here every prefix is
 refused, Django's own options' included.
 
 A spec parameter may not map to an option the command owns: `--as-user`,
-`--json`, `--table`, or one of Django's, such as `--verbosity` or
+`--impersonator`, `--json`, `--table`, or one of Django's, such as `--verbosity` or
 `--settings`. `manage.py` reads `--settings` from anywhere on the line, so a
 spec option of that name would configure Django instead. Such a parameter is
-refused with `ImproperlyConfigured` when the parser is built.
+refused with `ImproperlyConfigured` when the parser is built. The kernel refuses
+one named `impersonator` before that, when the spec is declared.
 
 ## The user a run is made as
 
@@ -213,8 +214,8 @@ The contract is: return a user, or raise `PrincipalUnavailable`, which ends
 the run with exit status 5. Anything else the method raises is a bug in it,
 and propagates with its traceback. An override need not refuse a deactivated
 user itself, since `dispatch` refuses one whatever the lookup returns. The user is
-one principal: the kernel's `ActingFor`, a principal acting for another, is refused
-as nobody who can sign in, with exit status 5.
+one principal: the kernel's `ActingFor`, a principal acting for another, or its
+`Impersonating` is refused as nobody who can sign in, with exit status 5.
 
 The command passes no `Grant`, so the spec's permission checks run for that
 user as they would for a request from them:
@@ -225,6 +226,65 @@ CommandError: Only the note's owner may rename it.
 $ echo $?
 4
 ```
+
+### Who is really running it: `--impersonator` { #impersonator }
+
+`--as-user` records the run as that user's own. To run as a customer with the
+staff member on record, name the staff member too:
+
+```console
+$ python manage.py notes sign-off --as-user 2 --impersonator 1
+"grace, by ada"
+$ python manage.py notes sign-off --as-user 2
+"grace"
+```
+
+The run is still the `--as-user` user's: the permission checks are asked about
+them, and `user` is them. The other person is handed to a callable that names
+`impersonator`, which is `None` without the option:
+
+```python
+--8<--
+docs/examples/commands.py:sign_off
+--8<--
+```
+
+**The project says who may**, with the kernel's
+[policy](https://artui.github.io/django-service-specs/dispatching/#logged-in-as-someone),
+a function its setting names:
+
+```python
+--8<--
+docs/examples/commands.py:may_impersonate
+--8<--
+```
+
+```python
+# settings.py
+SERVICE_SPECS_IMPERSONATION_POLICY = "yourapp.policy.may_impersonate"
+```
+
+With no policy set, one that refuses, or a spec declaring
+`allow_impersonation=False`, the run ends with exit status 4:
+
+```console
+$ python manage.py notes sign-off --as-user 1 --impersonator 2
+CommandError: You do not have permission to perform this action.
+$ echo $?
+4
+```
+
+- **`--impersonator` needs `--as-user`**, and goes after the spec name as it does.
+  Without it the line is a usage error.
+- **It is looked up by `resolve_as_user` too**, so an override answers for both
+  people. One that names nobody, an empty value included, ends the run with
+  exit status 5, and never runs it with nobody on record.
+- **Through `call_command` both are arguments or keywords**:
+  `call_command("notes", "sign-off", as_user="2", impersonator="1")` runs the
+  first line above.
+- **`--as-user` alone asks no policy**, so a runbook written before the option
+  runs as it did. The policy catches mistakes; someone who can run `manage.py`
+  can leave the option out.
 
 ## Output
 
@@ -495,7 +555,7 @@ docs/examples/commands.py:transport
   transport is none.
 - **Seams.** The value is not configurable: a subclass cannot change what a
   run stamps. What a subclass can supply is `resolve_as_user`, who the run is
-  made as, `server_arguments`, the arguments the command answers itself, and
+  made as and by, `server_arguments`, the arguments the command answers itself, and
   `pool_seeds`, which adds a keyword to the pool every callable
   may declare, so an entry a project needs in every call is a seed rather
   than a key of the dict.

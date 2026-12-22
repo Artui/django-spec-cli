@@ -58,6 +58,7 @@ class SpecFormScreen(Screen[None]):
         server_arguments: ServerArguments | None,
         command: str,
         call: Callable[..., Worker[Any]],
+        run_as: str = "--as-user USER",
         bound: Mapping[str, Any] | None = None,
         on_success: Callable[[], object] | None = None,
     ) -> None:
@@ -73,6 +74,7 @@ class SpecFormScreen(Screen[None]):
         self.file = file_output(self.spec) is not None
         self.armed = False
         self._command = command
+        self._run_as = run_as
         self._call = call
         self._parameters = sendable(self.spec, pool_seeds, call_context(), server_arguments)
 
@@ -91,7 +93,7 @@ class SpecFormScreen(Screen[None]):
         yield Footer()
 
     def _file_notice(self) -> str:
-        line = f"{self._command} {self.subcommand} --as-user USER --output-file PATH"
+        line = f"{self._command} {self.subcommand} {self._run_as} --output-file PATH"
         return f"This spec makes a file, which this screen does not write. Run: {line}"
 
     def action_run(self) -> None:

@@ -44,10 +44,13 @@ Style, layering, comment length and the like are checks, in `pyproject.toml` and
 ## Boundaries
 
 - **The command is not an authorization boundary.** Whoever can run `manage.py` can run any code
-  the project can, and names any user with `--as-user`. It prevents mistakes and says who acted,
-  so an open spec is reported and never refused.
+  the project can, and names any user with `--as-user` or `--impersonator`. It prevents mistakes
+  and says who acted, so an open spec is reported and never refused.
 - **Every run has a user and is checked against that user's permissions.** `--as-user` is
   required, and the command passes the kernel no `Grant`. It opens no transaction of its own.
+- **`--impersonator` names who is really acting, and the kernel decides whether they may.** The
+  command and the screens dispatch an `Impersonating` and ask no policy themselves. The option
+  has the name the kernel reserves, so it takes no parameter name away from a spec.
 - **What a caller may send is read in one place**, `sendable` in `argv/utils.py`, for the options
   and the screens alike. It asks the kernel under the context that a run is stamped with, `cli`,
   because a Validator may declare a field for that transport only.

@@ -7,6 +7,7 @@ from pathlib import Path
 from types import ModuleType
 
 import django_service_specs
+import django_service_specs.adapters.pydantic
 
 import django_spec_cli
 
@@ -64,14 +65,25 @@ def test_the_root_serves_the_command_its_outcome_map_and_the_version() -> None:
     assert {"SpecCommand", "exit_code_for", "__version__"} <= set(django_spec_cli.__all__)
 
 
-def test_every_name_taken_from_the_kernel_s_root_is_one_it_exports() -> None:
-    # ``from django_service_specs import schema`` is a module path the import hook cannot see.
-    taken = {
-        (path.name, alias.name)
-        for path in Path(django_spec_cli.__path__[0]).rglob("*.py")
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, ast.ImportFrom) and node.module == "django_service_specs"
-        for alias in node.names
+def _kernel_imports() -> set[tuple[str, str, str]]:
+    # (file, module, name), with an empty name for ``import <module>``, which hides what is read.
+    found = set()
+    for path in Path(django_spec_cli.__path__[0]).rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom):
+                found |= {(path.name, node.module or "", alias.name) for alias in node.names}
+            elif isinstance(node, ast.Import):
+                found |= {(path.name, alias.name, "") for alias in node.names}
+    return {entry for entry in found if entry[1].partition(".")[0] == "django_service_specs"}
+
+
+def test_every_kernel_import_is_a_name_the_kernel_exports() -> None:
+    # The import hook misses a subpackage taken as a name, and one read off the kernel's module.
+    public = {
+        (module.__name__, name)
+        for module in (django_service_specs, django_service_specs.adapters.pydantic)
+        for name in module.__all__
     }
-    assert ("exit_code_for.py", "DispatchError") in taken
-    assert {(p, n) for p, n in taken if n not in django_service_specs.__all__} == set()
+    taken = _kernel_imports()
+    assert ("exit_code_for.py", "django_service_specs", "DispatchError") in taken
+    assert {entry for entry in taken if entry[1:] not in public} == set()
