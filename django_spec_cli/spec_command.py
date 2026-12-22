@@ -360,6 +360,8 @@ class SpecCommand(BaseCommand):
                 if not self._entries
                 else "name a spec to run, or pass --explain. --help lists the specs."
             )
+        if options["tui_impersonator"] is not None:
+            self._parser.error("--impersonator goes after the spec name, beside --as-user.")
         entry = self._entries[name]
         refusal = self._declaration_refusal(entry)
         if refusal is not None:

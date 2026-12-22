@@ -50,8 +50,9 @@ $ python manage.py notes rename-note --as-user 1 --pk 1 --title Final --json
 ```
 
 The run goes through the kernel's `dispatch`, so the permission checks are
-enforced for the user `--as-user` names. `--impersonator USER` beside it records who is
-really running it, where the project's impersonation policy allows it. `--explain` lists the specs that
+enforced for the user `--as-user` names. `--impersonator USER` beside it names who is
+really running it, for a callable that declares `impersonator`, where the project's
+impersonation policy allows it. `--explain` lists the specs that
 authorize nothing.
 
 ## The terminal screens

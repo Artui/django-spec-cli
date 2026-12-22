@@ -570,12 +570,13 @@ class TestTheImpersonator:
         ("before", "line"),
         [
             (("--impersonator", "2"), "--impersonator goes after the spec name: {}2"),
+            (("--impersonator", ""), "--impersonator goes after the spec name: {}"),
             (
                 ("--impersonator", "2", "--as-user", "1"),
                 "--as-user goes after the spec name: {}2",
             ),
         ],
-        ids=["alone", "both"],
+        ids=["alone", "empty", "both"],
     )
     def test_before_the_spec_name_it_says_where_it_goes(
         self, before: tuple[str, ...], line: str
@@ -583,6 +584,14 @@ class TestTheImpersonator:
         moved = "--as-user 1 --impersonator " if len(before) == 4 else "--impersonator "
         expected = "Error: " + line.format(f"manage.py notes ping {moved}")
         assert str(refused(*before, "ping", "--as-user", "1")) == expected
+
+    @pytest.mark.parametrize("spec", ["who", "closed"])
+    def test_as_a_call_command_keyword_it_is_refused_and_never_dropped(
+        self, command: SpecCommand, owner: Any, staff: Any, spec: str
+    ) -> None:
+        # Django reads a keyword through the top-level parser, whose option only --tui reads.
+        with pytest.raises(CommandError, match="--impersonator goes after the spec name"):
+            call_command(command, spec, "--as-user", str(owner.pk), impersonator=str(staff.pk))
 
     def test_the_project_s_lookup_names_both_people(self, owner: Any, staff: Any) -> None:
         def resolve_as_user(self: SpecCommand, value: str) -> Any:
@@ -600,12 +609,17 @@ class TestTheImpersonator:
         argv = ("who", "--as-user", str(owner.pk), "--impersonator", value)
         assert refused(*argv, command=command).returncode == int(ExitCode.PRINCIPAL_UNAVAILABLE)
 
-    def test_a_lookup_answering_a_chain_for_the_actor_is_refused(self, owner: Any) -> None:
-        def resolve_as_user(self: SpecCommand, value: str) -> Any:
-            return owner if value == "ada" else ActingFor((owner, owner))
-
-        command = command_over(notes.registry, resolve_as_user=resolve_as_user)
-        error = refused("ping", "--as-user", "ada", "--impersonator", "chain", command=command)
+    @pytest.mark.parametrize("option", ["--as-user", "--impersonator"])
+    @pytest.mark.parametrize("pair", [ActingFor, lambda two: Impersonating(*two)])
+    def test_a_lookup_answering_two_people_for_either_option_is_refused(
+        self, owner: Any, staff: Any, pair: Any, option: str
+    ) -> None:
+        people = {"--as-user": owner, "--impersonator": staff, option: pair((staff, owner))}
+        command = command_over(
+            notes.registry, resolve_as_user=lambda self, value: people[f"--{value}"]
+        )
+        argv = ("--as-user", "as-user", "--impersonator", "impersonator")
+        error = refused("ping", *argv, command=command)
         assert error.returncode == int(ExitCode.PRINCIPAL_UNAVAILABLE)
 
     def test_a_deactivated_actor_a_lookup_returns_is_refused(self, owner: Any, staff: Any) -> None:
