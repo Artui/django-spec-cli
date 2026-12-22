@@ -61,8 +61,8 @@ dependencies = [
     # ``tests/test_exit_code_for.py`` decides by name.
     # 0.48.0 adds ``check_sources``, which a spec's ``server_arguments`` are checked by,
     # and ``ConflictingArguments`` to ``REFUSALS``.
-    # 0.49.0 refuses a Validator field named ``request`` or ``view``, as a read already is.
-    "django-service-specs>=0.49.0",
+    # 0.50.0 has ``Impersonating``, which --impersonator dispatches.
+    "django-service-specs>=0.50.0",
 ]
 
 [project.optional-dependencies]

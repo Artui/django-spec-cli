@@ -13,6 +13,10 @@ def entries_of(registry: SpecRegistry) -> dict[str, RegisteredSpec]:
     return {entry.name.replace("_", "-"): entry for entry in registry}
 
 
+def staff_may_impersonate(actor: Any, subject: Any) -> bool:
+    return actor.is_staff
+
+
 def app_over(
     registry: SpecRegistry,
     principal: Any = None,

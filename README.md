@@ -25,7 +25,7 @@ the import path, the system check ids and the setting key are this package's.
 pip install django-spec-cli
 ```
 
-Python 3.10 or later, Django 4.2 or later, and `django-service-specs` 0.49.0 or
+Python 3.10 or later, Django 4.2 or later, and `django-service-specs` 0.50.0 or
 later, which it installs.
 
 ## Quickstart
@@ -50,7 +50,8 @@ $ python manage.py notes rename-note --as-user 1 --pk 1 --title Final --json
 ```
 
 The run goes through the kernel's `dispatch`, so the permission checks are
-enforced for the user `--as-user` names. `--explain` lists the specs that
+enforced for the user `--as-user` names. `--impersonator USER` beside it records who is
+really running it, where the project's impersonation policy allows it. `--explain` lists the specs that
 authorize nothing.
 
 ## The terminal screens

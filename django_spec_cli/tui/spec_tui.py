@@ -8,6 +8,7 @@ from typing import Any, TypeVar
 from django.db import connections
 from django_service_specs import (
     DispatchResult,
+    Impersonating,
     PoolSeeds,
     RegisteredSpec,
     SelectorKind,
@@ -51,6 +52,10 @@ class SpecTui(App[None]):
         self.entries = dict(entries)
         self.refusals = dict(refusals)
         self.principal = principal
+        # What a line a screen names to run by hand carries, so the actor is not lost there.
+        self.run_as = "--as-user USER" + (
+            " --impersonator USER" if isinstance(principal, Impersonating) else ""
+        )
         self.pool_seeds = pool_seeds
         self.server_arguments = dict(server_arguments)
         self.title = f"manage.py {command_label}"
@@ -72,6 +77,7 @@ class SpecTui(App[None]):
                 server_arguments=self.server_arguments,
                 command=self.title,
                 call=self.call_off_loop,
+                run_as=self.run_as,
             )
             self.push_screen(listed)
             return
@@ -82,6 +88,7 @@ class SpecTui(App[None]):
             server_arguments=self.server_arguments.get(entry.name),
             command=self.title,
             call=self.call_off_loop,
+            run_as=self.run_as,
         )
         self.push_screen(form)
 

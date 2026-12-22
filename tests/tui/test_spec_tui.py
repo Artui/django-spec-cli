@@ -9,7 +9,9 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured, SynchronousOnlyOperation
 from django_service_specs import (
     DispatchResult,
+    Impersonating,
     InvalidArguments,
+    NotPermitted,
     ServerArguments,
     ServiceSpec,
     SpecRegistry,
@@ -92,6 +94,30 @@ class TestOffTheLoop:
             with pytest.raises(WorkerFailed) as caught:
                 await worker.wait()
         assert isinstance(caught.value.error, InvalidArguments)
+
+
+@pytest.mark.django_db(transaction=True)
+class TestAnImpersonation:
+    @pytest.mark.parametrize("allowed", [True, False])
+    async def test_the_policy_is_asked_and_the_actor_read_on_each_call(
+        self, owner: Any, django_user_model: Any, settings: Any, allowed: bool
+    ) -> None:
+        def who(*, user: Any, impersonator: Any) -> tuple[str, str]:
+            return user.username, impersonator.username
+
+        settings.SERVICE_SPECS_IMPERSONATION_POLICY = "tests.tui.utils.staff_may_impersonate"
+        actor = django_user_model(pk=owner.pk + 1, username="sam", is_staff=allowed)
+        registry = SpecRegistry()
+        registry.register("who", ServiceSpec(service=who, permissions=[Unrestricted()]))
+        app = app_over(registry, Impersonating(actor=actor, subject=owner))
+        async with app.run_test():
+            worker = app.call_off_loop(registry.get("who"), {}, lambda result: result.value)
+            if allowed:
+                assert await worker.wait() == ("ada", "sam")
+                return
+            with pytest.raises(WorkerFailed) as caught:
+                await worker.wait()
+        assert isinstance(caught.value.error, NotPermitted)
 
 
 class TestTheApp:

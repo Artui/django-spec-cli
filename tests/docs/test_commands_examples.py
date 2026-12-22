@@ -46,9 +46,10 @@ RUNS = _runs()
 
 
 @pytest.fixture
-def world(django_user_model: Any) -> None:
-    """The page's world: user 1 is ada, user 2 is grace, and ada owns notes 1 and 2."""
-    ada = django_user_model.objects.create_user(pk=1, username="ada")
+def world(django_user_model: Any, settings: Any) -> None:
+    """The page's world: 1 is ada, who is staff, 2 is grace, and ada owns notes 1 and 2."""
+    settings.SERVICE_SPECS_IMPERSONATION_POLICY = "docs.examples.commands.may_impersonate"
+    ada = django_user_model.objects.create_user(pk=1, username="ada", is_staff=True)
     django_user_model.objects.create_user(pk=2, username="grace")
     Note.objects.create(pk=1, owner=ada, title="Draft")
     Note.objects.create(pk=2, owner=ada, title="Shopping")

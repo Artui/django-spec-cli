@@ -24,6 +24,7 @@ from django_service_specs import (
     ContextArguments,
     DataclassPresenter,
     FilePresenter,
+    Impersonating,
     Output,
     OutputField,
     Parameter,
@@ -491,6 +492,146 @@ class TestThePrincipal:
         command = command_over(notes.registry, resolve_as_user=lambda self, value: owner)
         error = refused("ping", "--as-user", "ada", command=command)
         assert error.returncode == 5
+
+
+POLICY = "SERVICE_SPECS_IMPERSONATION_POLICY"
+
+
+def staff_may_impersonate(actor: Any, subject: Any) -> bool:
+    return actor.is_staff and not subject.is_staff
+
+
+def who_is_who(*, user: Any, impersonator: Any) -> dict[str, Any]:
+    return {"user": user.pk, "impersonator": impersonator and impersonator.pk}
+
+
+class TestTheImpersonator:
+    """``owner`` is the subject and ``staff``, whom the policy allows, the actor."""
+
+    @pytest.fixture(autouse=True)
+    def _policy(self, settings: Any) -> None:
+        setattr(settings, POLICY, f"{__name__}.staff_may_impersonate")
+
+    @pytest.fixture
+    def staff(self, django_user_model: Any) -> Any:
+        return django_user_model.objects.create_user(username="sam", is_staff=True)
+
+    @pytest.fixture
+    def command(self) -> SpecCommand:
+        closed = replace(open_spec(who_is_who), allow_impersonation=False)
+        return command_over(registry_of(who=open_spec(who_is_who), closed=closed))
+
+    def test_the_call_runs_as_the_subject_and_the_service_reads_the_actor(
+        self, command: SpecCommand, owner: Any, staff: Any
+    ) -> None:
+        argv = ("who", "--as-user", str(owner.pk), "--impersonator", str(staff.pk))
+        assert lines(run(*argv, command=command)) == [{"user": owner.pk, "impersonator": staff.pk}]
+
+    def test_the_checks_are_asked_about_the_subject(
+        self, owner: Any, other: Any, staff: Any, note: Note
+    ) -> None:
+        rename = ("rename-note", "--pk", str(note.pk), "--title", "x")
+        by_staff = ("--impersonator", str(staff.pk))
+        assert lines(run(*rename, "--as-user", str(owner.pk), *by_staff)) == [
+            {"id": note.pk, "title": "x"}
+        ]
+        assert refused(*rename, "--as-user", str(other.pk), *by_staff).returncode == 4
+
+    @pytest.mark.parametrize("spec", ["who", "closed"])
+    def test_as_user_alone_asks_no_policy_and_hands_no_actor(
+        self, command: SpecCommand, owner: Any, spec: str
+    ) -> None:
+        with override_settings(**{POLICY: None}):
+            out = run(spec, "--as-user", str(owner.pk), command=command)
+        assert lines(out) == [{"user": owner.pk, "impersonator": None}]
+
+    def test_a_policy_that_refuses_is_not_permitted(
+        self, command: SpecCommand, owner: Any, other: Any
+    ) -> None:
+        argv = ("who", "--as-user", str(owner.pk), "--impersonator", str(other.pk))
+        assert refused(*argv, command=command).returncode == int(ExitCode.NOT_PERMITTED)
+
+    def test_with_no_policy_nobody_may(self, command: SpecCommand, owner: Any, staff: Any) -> None:
+        argv = ("who", "--as-user", str(owner.pk), "--impersonator", str(staff.pk))
+        with override_settings(**{POLICY: None}):
+            assert refused(*argv, command=command).returncode == int(ExitCode.NOT_PERMITTED)
+
+    def test_a_spec_that_opts_out_is_not_permitted(
+        self, command: SpecCommand, owner: Any, staff: Any
+    ) -> None:
+        argv = ("closed", "--as-user", str(owner.pk), "--impersonator", str(staff.pk))
+        assert refused(*argv, command=command).returncode == int(ExitCode.NOT_PERMITTED)
+
+    def test_without_as_user_it_is_a_usage_error(self, command: SpecCommand, staff: Any) -> None:
+        error = refused("who", "--impersonator", str(staff.pk), command=command)
+        assert "the following arguments are required: --as-user" in str(error)
+
+    @pytest.mark.parametrize(
+        ("before", "line"),
+        [
+            (("--impersonator", "2"), "--impersonator goes after the spec name: {}2"),
+            (
+                ("--impersonator", "2", "--as-user", "1"),
+                "--as-user goes after the spec name: {}2",
+            ),
+        ],
+        ids=["alone", "both"],
+    )
+    def test_before_the_spec_name_it_says_where_it_goes(
+        self, before: tuple[str, ...], line: str
+    ) -> None:
+        moved = "--as-user 1 --impersonator " if len(before) == 4 else "--impersonator "
+        expected = "Error: " + line.format(f"manage.py notes ping {moved}")
+        assert str(refused(*before, "ping", "--as-user", "1")) == expected
+
+    def test_the_project_s_lookup_names_both_people(self, owner: Any, staff: Any) -> None:
+        def resolve_as_user(self: SpecCommand, value: str) -> Any:
+            return get_user_model().objects.get(username=value)
+
+        registry = registry_of(who=open_spec(who_is_who))
+        command = command_over(registry, resolve_as_user=resolve_as_user)
+        out = run("who", "--as-user", "ada", "--impersonator", "sam", command=command)
+        assert lines(out) == [{"user": owner.pk, "impersonator": staff.pk}]
+
+    @pytest.mark.parametrize("value", ["999", ""], ids=["no-row", "empty"])
+    def test_an_actor_nobody_can_be_ends_the_run_and_is_never_dropped(
+        self, command: SpecCommand, owner: Any, value: str
+    ) -> None:
+        argv = ("who", "--as-user", str(owner.pk), "--impersonator", value)
+        assert refused(*argv, command=command).returncode == int(ExitCode.PRINCIPAL_UNAVAILABLE)
+
+    def test_a_lookup_answering_a_chain_for_the_actor_is_refused(self, owner: Any) -> None:
+        def resolve_as_user(self: SpecCommand, value: str) -> Any:
+            return owner if value == "ada" else ActingFor((owner, owner))
+
+        command = command_over(notes.registry, resolve_as_user=resolve_as_user)
+        error = refused("ping", "--as-user", "ada", "--impersonator", "chain", command=command)
+        assert error.returncode == int(ExitCode.PRINCIPAL_UNAVAILABLE)
+
+    def test_a_deactivated_actor_a_lookup_returns_is_refused(self, owner: Any, staff: Any) -> None:
+        staff.is_active = False
+        people = {"ada": owner, "sam": staff}
+        command = command_over(notes.registry, resolve_as_user=lambda self, value: people[value])
+        error = refused("ping", "--as-user", "ada", "--impersonator", "sam", command=command)
+        assert error.returncode == int(ExitCode.PRINCIPAL_UNAVAILABLE)
+
+    def test_a_parameter_of_its_name_is_refused_for_its_spec_alone(
+        self, owner: Any, staff: Any
+    ) -> None:
+        class NamedUnderCli(Validator):
+            def parameters(self, *, call_context: Any = None) -> Parameters:
+                cli = call_transport(call_context) == "cli"
+                return Parameters.of(*[Parameter("impersonator", "string")] * cli)
+
+            def validate(self, arguments: Any, context: ValidationContext) -> dict[str, Any]:
+                return dict(arguments)
+
+        bad = replace(open_spec(lambda *, data: data), validator=NamedUnderCli())
+        command = command_over(registry_of(bad=bad, who=open_spec(who_is_who)))
+        people = ("--as-user", str(owner.pk), "--impersonator", str(staff.pk))
+        with pytest.raises(ImproperlyConfigured, match=r"\['impersonator'\], which dispatch seeds"):
+            run("bad", *people, command=command)
+        assert lines(run("who", *people, command=command))[0]["impersonator"] == staff.pk
 
 
 class TestHelp:
@@ -1619,6 +1760,20 @@ class TestTui:
         assert app.refusals == {}
         assert app.title == "manage.py notes"
 
+    def test_with_an_impersonator_every_call_is_the_two_people_s(
+        self, owner: Any, other: Any, opened: list[SpecTui]
+    ) -> None:
+        run("--tui", "--as-user", str(owner.pk), "--impersonator", str(other.pk))
+        assert opened[0].principal == Impersonating(actor=other, subject=owner)
+
+    @pytest.mark.parametrize("value", ["999", ""], ids=["no-row", "empty"])
+    def test_an_impersonator_nobody_can_be_opens_nothing(
+        self, owner: Any, value: str, opened: list[SpecTui]
+    ) -> None:
+        error = refused("--tui", "--as-user", str(owner.pk), "--impersonator", value)
+        assert error.returncode == int(ExitCode.PRINCIPAL_UNAVAILABLE)
+        assert not opened
+
     def test_both_kinds_of_declaration_refusal_are_handed_over(
         self, owner: Any, opened: list[SpecTui]
     ) -> None:
@@ -1666,8 +1821,9 @@ class TestTui:
             (["--as-user", "1", "ping", "--as-user", "1"], "--tui runs no spec from the command"),
             (["--explain", "--as-user", "1"], "--tui runs no spec from the command line"),
             ([], "--tui needs --as-user USER"),
+            (["--impersonator", "1"], "--tui needs --as-user USER"),
         ],
-        ids=["spec-name", "explain", "no-as-user"],
+        ids=["spec-name", "explain", "no-as-user", "impersonator-alone"],
     )
     def test_a_line_it_cannot_open_is_a_usage_error(
         self, argv: list[str], message: str, opened: list[SpecTui]

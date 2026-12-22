@@ -160,6 +160,26 @@ class Command(SpecCommand):
 # --8<-- [end:command]
 
 
+# --8<-- [start:sign_off]
+def sign_off(*, user: Any, impersonator: Any) -> str:
+    """The name an entry is signed with, and whoever is really behind it."""
+    name = user.get_username()
+    return f"{name}, by {impersonator.get_username()}" if impersonator else name
+
+
+notes.register("sign_off", ServiceSpec(service=sign_off, permissions=[IsSignedIn()]))
+# --8<-- [end:sign_off]
+
+
+# --8<-- [start:may_impersonate]
+# yourapp/policy.py
+def may_impersonate(actor: Any, subject: Any) -> bool:
+    return actor.is_staff and not (subject.is_staff or subject.is_superuser)
+
+
+# --8<-- [end:may_impersonate]
+
+
 # --8<-- [start:server_arguments]
 # yourapp/management/commands/shopping.py
 class Shopping(SpecCommand):
