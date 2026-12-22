@@ -4,6 +4,7 @@ import argparse
 import inspect
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, BinaryIO, TextIO, cast
 
 from django.core.exceptions import ImproperlyConfigured
@@ -17,9 +18,13 @@ from django_service_specs import (
     PoolSeeds,
     PrincipalUnavailable,
     RegisteredSpec,
+    ServerArguments,
     ServiceError,
     SpecRegistry,
+    apply_server_arguments,
     check_seeds,
+    check_server_arguments,
+    check_sources,
     coerce_flat,
     dispatch,
     file_output,
@@ -62,7 +67,9 @@ class SpecCommand(BaseCommand):
     and a command naming none is refused then, as ``ImproperlyConfigured``.
     ``pool_seeds`` names the seeds the specs' callables are resolved with, as
     ``pool_seeds`` on django-spec-html's ``SpecView`` does, for a registry
-    whose callables read one.
+    whose callables read one. ``server_arguments`` names the arguments the
+    command supplies, or keeps from the command line, for the spec of each
+    registry entry it is keyed by (below).
 
     It is run as ``manage.py <command> <spec> --as-user USER [--json|--table]
     [--option value ...]``, or ``manage.py <command> --explain``:
@@ -76,6 +83,15 @@ class SpecCommand(BaseCommand):
       fills, and required only where dispatch refuses leaving it out.
       No option is matched by a prefix: an abbreviation is refused rather
       than read as whichever option it begins.
+    - **An argument ``server_arguments`` binds or withholds has no option.**
+      It maps a registry entry's name to the kernel's
+      [`ServerArguments`][django_service_specs.types.server_arguments.ServerArguments],
+      since the binding is the mount's and a shared spec does not carry it. A
+      name in ``values`` reaches the spec as the value there, whatever was
+      sent, and satisfies a required parameter; one in ``withheld`` is absent,
+      so the callable's own default answers. Neither is in ``--help`` or on
+      the ``--tui`` screens, and typing one is a usage error. A key naming no
+      registry entry is refused with the command, as ``ImproperlyConfigured``.
     - **``--as-user`` is required.** Its value goes through
       [`resolve_as_user`][django_spec_cli.spec_command.SpecCommand.resolve_as_user],
       and the user it returns is the principal ``dispatch`` runs the spec
@@ -113,6 +129,11 @@ class SpecCommand(BaseCommand):
       ``--help`` gives the reason; a run raises it as above, and W004 reports
       it too
       (test_a_run_of_it_is_refused_with_the_kernel_s_reason_whatever_is_sent).
+      So is a spec whose ``server_arguments`` the kernel refuses, by
+      [`check_sources`][django_service_specs.sources.check_sources.check_sources]
+      for one of the spec's ``context_arguments``, or by
+      [`check_server_arguments`][django_service_specs.dispatch.check_server_arguments.check_server_arguments]
+      for a name or a value that cannot hold.
     - **``--tui --as-user USER``** opens the terminal screens over every spec,
       with the ``tui`` extra installed. ``tui_css`` names a Textual stylesheet
       they are styled with, a path read against the directory of the module
@@ -132,6 +153,7 @@ class SpecCommand(BaseCommand):
 
     registry: SpecRegistry
     pool_seeds: PoolSeeds = DEFAULT_POOL_SEEDS
+    server_arguments: Mapping[str, ServerArguments] = MappingProxyType({})
     tui_css: str | Path | None = None
     help = "Run one operation of a registry of specs, as the user --as-user names."
 
@@ -159,7 +181,8 @@ class SpecCommand(BaseCommand):
         what lets ``--help`` list every spec.
 
         Raises:
-            ImproperlyConfigured: the class names no ``SpecRegistry``; two
+            ImproperlyConfigured: the class names no ``SpecRegistry``;
+                ``server_arguments`` has a key naming no registry entry; two
                 entries are one subcommand, ``a_b`` and ``a-b``; or a spec
                 parameter maps to an option the command owns - ``--as-user``,
                 ``--json``, ``--table``, or one of Django's own, such as
@@ -172,6 +195,13 @@ class SpecCommand(BaseCommand):
             raise ImproperlyConfigured(
                 f"{cls.__module__}.{cls.__qualname__} names no registry: declare "
                 f"registry = SpecRegistry(...) on the class (got {registry!r})."
+            )
+        unknown = sorted(self.server_arguments.keys() - {entry.name for entry in registry})
+        if unknown:
+            cls = type(self)
+            raise ImproperlyConfigured(
+                f"{cls.__module__}.{cls.__qualname__}.server_arguments names {unknown}, which the "
+                "registry does not hold. Key each binding by the name its spec is registered under."
             )
         parser.add_argument(
             "--explain",
@@ -208,7 +238,7 @@ class SpecCommand(BaseCommand):
             spec = kernel_spec(entry.spec)
             summary = spec_summary(spec, entry.name)
             try:
-                parameters = sendable(spec, self.pool_seeds, call_context())
+                parameters = self._sendable(entry)
                 file = file_output(spec)
             except ImproperlyConfigured as error:
                 self._refused_by_declaration[entry.name] = error
@@ -328,8 +358,13 @@ class SpecCommand(BaseCommand):
             result = dispatch(
                 entry.spec,
                 principal=principal,
-                # coerce_flat hands on a key it is not given: the decoded JSON values.
-                arguments=coerce_flat(flat, raw),
+                arguments=apply_server_arguments(
+                    entry.spec,
+                    # coerce_flat hands on a key it is not given: the decoded JSON values.
+                    coerce_flat(flat, raw),
+                    self.server_arguments.get(entry.name, ServerArguments()),
+                    call_context=context,
+                ),
                 pool_seeds=self.pool_seeds,
                 call_context=context,
             )
@@ -343,6 +378,16 @@ class SpecCommand(BaseCommand):
         written = write_file(present(entry.spec, result), sink)
         if written is not None:
             self.stderr.write(written, style_func=str)
+
+    def _sendable(self, entry: RegisteredSpec) -> Parameters:
+        """What ``entry``'s subcommand takes, once the kernel accepts its ``server_arguments``."""
+        spec = kernel_spec(entry.spec)
+        context = call_context()
+        server = self.server_arguments.get(entry.name)
+        if server is not None:
+            check_sources(spec, server_owned=server.names(), call_context=context)
+            check_server_arguments(spec, server, pool_seeds=self.pool_seeds)
+        return sendable(spec, self.pool_seeds, context, server)
 
     def _declaration_refusal(self, entry: RegisteredSpec) -> ImproperlyConfigured | None:
         """Why the kernel refuses ``entry`` as declared, read as a run reads it, or ``None``."""
@@ -400,6 +445,7 @@ class SpecCommand(BaseCommand):
             refusals=refusals,
             principal=principal,
             pool_seeds=self.pool_seeds,
+            server_arguments=self.server_arguments,
             command_label=self._command_label,
             css_path=css,
         ).run()

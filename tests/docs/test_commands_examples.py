@@ -171,6 +171,24 @@ def test_whoami_is_the_user_named(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 @pytest.mark.usefixtures("world")
+def test_the_shopping_command_answers_the_shared_spec_s_arguments_itself(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COLUMNS", "80")
+    argv = ["manage.py", "shopping", "--skip-checks", "list-notes", "--as-user", "1", "--json"]
+    commands.Shopping().run_from_argv(argv)
+    printed = capsys.readouterr().out
+    page = PAGE.read_text()
+    assert f"$ python manage.py shopping list-notes --as-user 1 --json\n{printed}" in page
+    with pytest.raises(SystemExit) as caught:
+        commands.Shopping().run_from_argv([*argv, "--search", "draft"])
+    assert caught.value.code == 2
+    line = capsys.readouterr().err.splitlines()[-1]
+    assert line == "manage.py shopping: error: unrecognized arguments: --search draft"
+    assert line in page
+
+
+@pytest.mark.usefixtures("world")
 def test_the_transport_example_reads_cli() -> None:
     out = io.StringIO()
     call_command(commands.Where(), "where", "--as-user", "1", stdout=out)

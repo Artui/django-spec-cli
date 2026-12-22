@@ -4,6 +4,7 @@ import functools
 import io
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, TypedDict
@@ -32,6 +33,7 @@ from django_service_specs import (
     PrincipalUnavailable,
     SelectorKind,
     SelectorSpec,
+    ServerArguments,
     ServiceSpec,
     ServiceValidationError,
     SpecRegistry,
@@ -53,7 +55,7 @@ from django_spec_cli.types.cli_transport import CLI_TRANSPORT
 from django_spec_cli.types.exit_code import ExitCode
 from tests.commands_app.management.commands import notes
 from tests.dispatch_app.models import Note
-from tests.utils import run_project
+from tests.utils import CodedUnderCli, run_project
 
 pytestmark = pytest.mark.django_db
 
@@ -1816,6 +1818,153 @@ class TestContextArguments:
         error = refused("one-note", "--as-user", str(owner.pk), "--id", "9999", command=command)
         assert error.returncode == int(ExitCode.NOT_FOUND)
         assert asked == [note.pk, 9999]
+
+
+def _invoice_spec() -> ServiceSpec:
+    return echo_spec(
+        Parameter("sent", "boolean", required=True),
+        Parameter("region", "string"),
+        Parameter("json", "string"),
+        Parameter("title", "string"),
+    )
+
+
+INVOICE_BINDING = ServerArguments(values={"sent": False}, withheld=frozenset({"region", "json"}))
+
+
+def _bound_command(binding: ServerArguments = INVOICE_BINDING, **attributes: Any) -> SpecCommand:
+    registry = registry_of(list_invoices=_invoice_spec(), ping=open_spec(lambda: "pong"))
+    return command_over(registry, server_arguments={"list_invoices": binding}, **attributes)
+
+
+class TestServerArguments:
+    def test_a_bound_value_reaches_the_callable_and_is_not_asked_for(self, owner: Any) -> None:
+        out = run(
+            "list-invoices", "--as-user", str(owner.pk), "--title", "a", command=_bound_command()
+        )
+        assert lines(out) == [{"sent": False, "title": "a"}]
+
+    def test_a_bound_value_outranks_what_the_caller_sent(
+        self, owner: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # No option can send either, so the parse is what is made to answer them.
+        monkeypatch.setattr(
+            "django_spec_cli.spec_command.parsed_arguments",
+            lambda namespace, parameters: {"sent": "true", "region": "eu", "title": "a"},
+        )
+        out = run("list-invoices", "--as-user", str(owner.pk), command=_bound_command())
+        assert lines(out) == [{"sent": False, "title": "a"}]
+
+    @pytest.mark.parametrize("option", ["--sent", "--no-sent", "--region"])
+    def test_typing_a_bound_or_withheld_name_is_a_usage_error(
+        self, owner: Any, option: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        argv = ["manage.py", "notes", "--skip-checks", "list-invoices", "--as-user", str(owner.pk)]
+        with pytest.raises(SystemExit) as caught:
+            _bound_command().run_from_argv([*argv, option])
+        assert caught.value.code == 2
+        assert f"unrecognized arguments: {option}" in capsys.readouterr().err
+
+    def test_help_shows_neither_and_a_withheld_name_may_be_an_option_of_the_command_s(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        help_text = help_of(capsys, "list-invoices", command=_bound_command())
+        assert "--title" in help_text
+        assert "sent" not in help_text
+        assert "region" not in help_text
+        # Withheld, ``json`` claims no option; offered, it is refused as the command's own.
+        with pytest.raises(ImproperlyConfigured, match="the option '--json' is the command's"):
+            help_of(capsys, command=_bound_command(ServerArguments(values={"sent": False})))
+
+    def test_the_epilog_does_not_name_a_withheld_file(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        registry = registry_of(upload=echo_spec(Parameter("scan", "file")))
+        assert "cannot send: scan." in help_of(capsys, "upload", command=command_over(registry))
+        withheld = {"upload": ServerArguments(withheld=frozenset({"scan"}))}
+        command = command_over(registry, server_arguments=withheld)
+        assert "scan" not in help_of(capsys, "upload", command=command)
+
+    def test_a_spec_with_no_binding_is_served_as_before(self, owner: Any) -> None:
+        assert run("ping", "--as-user", str(owner.pk), command=_bound_command()) == '"pong"\n'
+        assert dict(SpecCommand.server_arguments) == {}
+
+    def test_a_key_naming_no_entry_is_refused_when_the_command_is_built(self) -> None:
+        binding = {"list-invoices": INVOICE_BINDING, "nope": INVOICE_BINDING}
+        command = command_over(registry_of(list_invoices=_invoice_spec()), server_arguments=binding)
+        with pytest.raises(ImproperlyConfigured) as caught:
+            command.create_parser("manage.py", "notes")
+        assert "['list-invoices', 'nope']" in str(caught.value)
+        assert "server_arguments" in str(caught.value)
+
+    @pytest.mark.parametrize(
+        ("spec", "binding", "reason"),
+        [
+            (
+                _scoped_notes_spec(),
+                ServerArguments(values={"id": 1}),
+                "The context arguments ['id'] are names",
+            ),
+            (
+                _scoped_notes_spec(),
+                ServerArguments(withheld=frozenset({"id"})),
+                "The context arguments ['id'] are names",
+            ),
+            (
+                echo_spec(Parameter("title", "string")),
+                ServerArguments(values={"nope": 1}),
+                "names nope, which the spec does not",
+            ),
+            (
+                echo_spec(Parameter("tenant", "string", reflected=True)),
+                ServerArguments(values={"tenant": "acme"}),
+                "names tenant, a reflected read which a registered pool seed fills",
+            ),
+        ],
+        ids=["bound-context", "withheld-context", "undeclared", "seeded"],
+    )
+    def test_a_binding_the_kernel_refuses_is_refused_for_its_spec_alone(
+        self,
+        owner: Any,
+        capsys: pytest.CaptureFixture[str],
+        spec: ServiceSpec | SelectorSpec,
+        binding: ServerArguments,
+        reason: str,
+    ) -> None:
+        command = command_over(
+            registry_of(one_note=spec, ping=open_spec(lambda: "pong")),
+            server_arguments={"one_note": binding},
+            pool_seeds=DEFAULT_POOL_SEEDS.extend(tenant=lambda: "acme"),
+        )
+        help_text = " ".join(help_of(capsys, "one-note", command=command).split())
+        assert reason in help_text
+        with pytest.raises(ImproperlyConfigured) as caught:
+            run("one-note", "--as-user", str(owner.pk), command=command)
+        assert str(caught.value).startswith("'one_note' in manage.py ")
+        assert reason in str(caught.value)
+        assert run("ping", "--as-user", str(owner.pk), command=command) == '"pong"\n'
+
+    def test_a_bound_value_is_checked_against_what_the_spec_declares_to_this_command(
+        self, owner: Any
+    ) -> None:
+        # The server's mistake: read as declared to no call, it would be the caller's exit 3.
+        command = command_over(
+            registry_of(coded=replace(open_spec(lambda *, data: data), validator=CodedUnderCli())),
+            server_arguments={"coded": ServerArguments(values={"code": "abc"})},
+        )
+        with pytest.raises(ImproperlyConfigured, match="code"):
+            run("coded", "--as-user", str(owner.pk), command=command)
+
+    def test_the_screens_are_handed_the_bindings_and_the_refusal(
+        self, owner: Any, opened: list[SpecTui]
+    ) -> None:
+        bindings = {"one_note": ServerArguments(values={"id": 1})}
+        command = command_over(
+            registry_of(one_note=_scoped_notes_spec()), server_arguments=bindings
+        )
+        run("--tui", "--as-user", str(owner.pk), command=command)
+        assert opened[0].server_arguments == bindings
+        assert "The context arguments ['id']" in opened[0].refusals["one_note"]
 
 
 def test_building_the_parser_imports_no_textual() -> None:

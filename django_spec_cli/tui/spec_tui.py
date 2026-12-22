@@ -12,6 +12,8 @@ from django_service_specs import (
     RegisteredSpec,
     SelectorKind,
     SelectorSpec,
+    ServerArguments,
+    apply_server_arguments,
     dispatch,
     kernel_spec,
 )
@@ -41,6 +43,7 @@ class SpecTui(App[None]):
         refusals: Mapping[str, str],
         principal: Any,
         pool_seeds: PoolSeeds,
+        server_arguments: Mapping[str, ServerArguments],
         command_label: str,
         css_path: Path | None = None,
     ) -> None:
@@ -49,6 +52,7 @@ class SpecTui(App[None]):
         self.refusals = dict(refusals)
         self.principal = principal
         self.pool_seeds = pool_seeds
+        self.server_arguments = dict(server_arguments)
         self.title = f"manage.py {command_label}"
 
     def on_mount(self) -> None:
@@ -65,6 +69,7 @@ class SpecTui(App[None]):
                 entries=self.entries,
                 refusals=self.refusals,
                 pool_seeds=self.pool_seeds,
+                server_arguments=self.server_arguments,
                 command=self.title,
                 call=self.call_off_loop,
             )
@@ -74,6 +79,7 @@ class SpecTui(App[None]):
             message.subcommand,
             entry,
             pool_seeds=self.pool_seeds,
+            server_arguments=self.server_arguments.get(entry.name),
             command=self.title,
             call=self.call_off_loop,
         )
@@ -96,13 +102,17 @@ class SpecTui(App[None]):
         then: Callable[[DispatchResult], T],
     ) -> T:
         # The ORM refuses a sync call on the loop; this thread's connection closes with its work.
+        context = call_context()
+        server = self.server_arguments.get(entry.name, ServerArguments())
         try:
             result = dispatch(
                 entry.spec,
                 principal=self.principal,
-                arguments=arguments,
+                arguments=apply_server_arguments(
+                    entry.spec, arguments, server, call_context=context
+                ),
                 pool_seeds=self.pool_seeds,
-                call_context=call_context(),
+                call_context=context,
             )
             return then(result)
         finally:

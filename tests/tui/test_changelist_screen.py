@@ -22,6 +22,7 @@ from django_service_specs import (
     Parameters,
     SelectorKind,
     SelectorSpec,
+    ServerArguments,
     ServiceError,
     ServiceSpec,
     SpecRegistry,
@@ -416,6 +417,19 @@ class TestTheFilterBar:
             await _press(pilot, screen, "ctrl+s")
             assert _text(screen, "#refusal-min_id") == ""
 
+    async def test_a_bound_read_filters_every_load_and_neither_it_nor_a_withheld_one_has_a_field(
+        self, owner: Any
+    ) -> None:
+        second = await _first_pk(owner) + 1
+        bound = ServerArguments(values={"min_id": second}, withheld=frozenset({"search"}))
+        app = app_over(registry, owner, server_arguments={"my_notes": bound})
+        async with app.run_test() as pilot:
+            screen = await _open(app, pilot, "my-notes")
+            assert not screen.query("#field-min_id, #field-search")
+            assert _titles(screen) == ["Note 1", "Note 2"]
+            await _press(pilot, screen, "ctrl+s")
+            assert _titles(screen) == ["Note 1", "Note 2"]
+
     async def test_a_refusal_on_opening_leaves_an_empty_table_and_says_why(self) -> None:
         app = app_over(registry, AnonymousUser())
         async with app.run_test() as pilot:
@@ -529,6 +543,18 @@ class TestRowActions:
             assert form.bound == {"pk": second}
             field = form.query_one("#field-pk", Input)
             assert (field.value, field.disabled) == (str(second), True)
+
+    async def test_a_server_value_outranks_the_row_s_and_is_not_shown(self, owner: Any) -> None:
+        second = await _first_pk(owner) + 1
+        bindings = {"archive_note": ServerArguments(values={"pk": second, "note": "bound"})}
+        app = app_over(acting, owner, server_arguments=bindings)
+        async with app.run_test() as pilot:
+            screen = await _open(app, pilot, "my-notes")
+            form = await _act(pilot, screen)
+            assert form.bound == {}
+            assert not form.query("#field-pk, #field-note")
+            await _run(pilot, form, screen)
+            assert _titles(screen)[:2] == ["Note 0", "Note 1 bound"]
 
     async def test_a_success_reloads_the_list(self, owner: Any) -> None:
         app = app_over(acting, owner)

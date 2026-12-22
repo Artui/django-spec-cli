@@ -8,6 +8,7 @@ from django_service_specs import (
     Parameters,
     PoolSeeds,
     SelectorSpec,
+    ServerArguments,
     ServiceSpec,
     build_call_context,
     spec_caller_input_schema,
@@ -40,10 +41,15 @@ def call_context() -> dict[str, Any]:
 
 
 def sendable(
-    spec: ServiceSpec | SelectorSpec, pool_seeds: PoolSeeds, call_context: dict[str, Any]
+    spec: ServiceSpec | SelectorSpec,
+    pool_seeds: PoolSeeds,
+    call_context: dict[str, Any],
+    server_arguments: ServerArguments | None,
 ) -> Parameters:
     """What a caller may send, as the kernel reads it: required only where dispatch demands it."""
-    schema = spec_caller_input_schema(spec, pool_seeds=pool_seeds, call_context=call_context)
+    schema = spec_caller_input_schema(
+        spec, pool_seeds=pool_seeds, server_arguments=server_arguments, call_context=call_context
+    )
     required = frozenset(schema.get("required", ()))
     return Parameters.of(
         *(

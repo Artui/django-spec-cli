@@ -11,6 +11,7 @@ from django_service_specs import (
     PoolSeeds,
     RegisteredSpec,
     SelectorSpec,
+    ServerArguments,
     ServiceError,
     coerce_flat,
     file_output,
@@ -54,6 +55,7 @@ class SpecFormScreen(Screen[None]):
         entry: RegisteredSpec,
         *,
         pool_seeds: PoolSeeds,
+        server_arguments: ServerArguments | None,
         command: str,
         call: Callable[..., Worker[Any]],
         bound: Mapping[str, Any] | None = None,
@@ -61,7 +63,9 @@ class SpecFormScreen(Screen[None]):
     ) -> None:
         super().__init__()
         self.subcommand = subcommand
-        self.bound = dict(bound or {})
+        # The server's names outrank a row's, and a row's value for one must not refuse the form.
+        owned = server_arguments.names() if server_arguments is not None else frozenset()
+        self.bound = {name: value for name, value in (bound or {}).items() if name not in owned}
         self._on_success = on_success
         self.entry = entry
         self.spec = kernel_spec(entry.spec)
@@ -70,7 +74,7 @@ class SpecFormScreen(Screen[None]):
         self.armed = False
         self._command = command
         self._call = call
-        self._parameters = sendable(self.spec, pool_seeds, call_context())
+        self._parameters = sendable(self.spec, pool_seeds, call_context(), server_arguments)
 
     def compose(self) -> ComposeResult:
         yield Header()

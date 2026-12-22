@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`SpecCommand.server_arguments`, the arguments a command answers itself.** A mapping of
+  registry entry name to the kernel's `ServerArguments`, empty by default, for a spec shared
+  with other mounts whose binding is each mount's own. A name in `values` reaches the spec as
+  the value there, outranks anything sent and satisfies a required parameter; one in
+  `withheld` is absent, so the callable's own default answers. Neither has an option: both
+  are missing from `--help`, from the "cannot send" epilog and from the `--tui` forms and
+  changelists, and typing one is a usage error. A bound value also outranks one a changelist
+  row's action binds.
+- **A binding that cannot hold is refused when the command is built, for its spec alone**, by
+  the kernel's `check_sources` and `check_server_arguments` under the command's `pool_seeds`:
+  a context argument named like a bound or withheld name, a name the spec does not declare, a
+  name a seed or a typed provider fills, a withheld name no call could do without, or a value
+  its parameter does not take. That spec's `--help` gives the reason, a run of it raises it as
+  `ImproperlyConfigured`, `django_spec_cli.W004` reports it, and the command's other specs
+  still run.
+- **A `server_arguments` key naming no registry entry is `ImproperlyConfigured`** when the
+  command is built, which `django_spec_cli.W003` reports.
+
+### Changed
+
+- **Requires `django-service-specs>=0.49.0`** (from 0.47.0), for `check_sources`. Two of the
+  kernel's changes reach a command:
+  - A top-level Validator field named `request` or `view` is refused (0.49.0). Such a spec's
+    subcommand gives the reason and a run of it is refused; rename the field.
+  - A context argument named `transport` is refused at import (0.48.0); rename it.
+
+  `ConflictingArguments`, a new `InvalidArguments` no command line run raises, is answered by
+  exit 3 as its base is, and a test holds it.
+- `SpecTui`, `ChangelistScreen` and `SpecFormScreen` take a required `server_arguments`
+  keyword. Only code that constructs them itself, rather than through `--tui`, passes it.
+
 ## [0.10.0] — 2026-12-18
 
 ### Changed
