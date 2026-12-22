@@ -1,17 +1,3 @@
-"""A registry served as a management command, a command that looks its user up by username, a
-command that answers two of a shared spec's arguments itself, a command whose service reads the
-transport it is called over, and a command serving a spec the kernel refuses as declared.
-
-``tests/docs/test_commands_examples.py`` runs every command line
-``docs/index.md`` shows through this module's ``Command``, from argv as
-``manage.py`` would, and asserts the output and exit status printed beside
-it, so the page cannot show a run the command does not produce.
-
-The two note specs above the page's markers, a selector and a write, are
-declared here rather than imported, so the examples depend on nothing but the
-installed packages.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

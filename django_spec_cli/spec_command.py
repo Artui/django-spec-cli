@@ -287,7 +287,7 @@ class SpecCommand(BaseCommand):
                 help="Who is really running it as the --as-user user, where the project's "
                 "impersonation policy allows it.",
             )
-            # A file spec keeps both unlisted and ungrouped: 3.10's usage asserts on a hidden group.
+            # A file spec keeps both unlisted and ungrouped: 3.12.0 asserts on a hidden group.
             formats = subparser if file is not None else subparser.add_mutually_exclusive_group()
             formats.add_argument(
                 "--json",
@@ -456,8 +456,8 @@ class SpecCommand(BaseCommand):
         if options["as_user"] is None:
             self._parser.error("--tui needs --as-user USER, the user every spec there runs as.")
         try:
-            # Textual is the ``[tui]`` extra's, so only ``--tui`` imports it (rule 4).
-            from django_spec_cli.tui.spec_tui import SpecTui
+            # Textual is the ``[tui]`` extra's, so only ``--tui`` imports it.
+            from django_spec_cli.tui.spec_tui import SpecTui  # noqa: PLC0415
         except ImportError as error:
             if (error.name or "").partition(".")[0] not in {"textual", "rich"}:
                 raise

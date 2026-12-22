@@ -24,7 +24,7 @@ from django_service_specs import (
 from rich.text import Text
 from textual import on
 from textual.app import ComposeResult
-from textual.binding import Binding
+from textual.binding import Binding, BindingType
 from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Header, Input, Static
 from textual.worker import Worker, WorkerFailed
@@ -52,7 +52,7 @@ class ChangelistScreen(Screen[None]):
     ChangelistScreen DataTable { height: 1fr; }
     """
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         Binding("slash", "filter_bar", "Filter"),
         Binding("ctrl+s", "filter", "Apply filter", priority=True),
         Binding("n", "page(1)", "Next page"),

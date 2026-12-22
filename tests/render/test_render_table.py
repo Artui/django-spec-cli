@@ -200,7 +200,7 @@ def test_a_scalar_is_shown_unquoted_in_json_s_spelling() -> None:
     row: dict[str, object] = {
         "ok": False,
         "price": Decimal("12.50"),
-        "at": dt.datetime(2024, 6, 1, 12, 0, tzinfo=dt.timezone.utc),
+        "at": dt.datetime(2024, 6, 1, 12, 0, tzinfo=dt.UTC),
         "key": key,
         "ratio": 0.5,
     }

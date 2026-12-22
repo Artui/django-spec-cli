@@ -27,18 +27,25 @@ from django_service_specs import (
     call_transport,
 )
 
-from django_spec_cli.checks import check_unguarded_specs
+from django_spec_cli.check_unguarded_specs import check_unguarded_specs
 from django_spec_cli.report.unguarded_message import unguarded_message
 from django_spec_cli.spec_command import SpecCommand
 from tests.commands_app.unguarded_registries import StaffOnly
 from tests.utils import run_project
 
 APP = "tests.commands_app"
+MODULE = "django_spec_cli.check_unguarded_specs"
 OWN = "unguarded_"
 HINT = (
     "Declare a PermissionCheck that refuses someone in the spec's permissions, or add "
     "'django_spec_cli.W001' to SILENCED_SYSTEM_CHECKS if the spec is meant to be open."
 )
+
+
+def test_the_check_is_importable_from_its_old_module() -> None:
+    old = importlib.import_module("django_spec_cli.checks")
+    assert old.check_unguarded_specs is check_unguarded_specs
+    assert old.__all__ == ["check_unguarded_specs"]
 
 
 def _command_class(name: str) -> type:
@@ -197,10 +204,8 @@ class TestADeclarationTheKernelRefuses:
             (SpecCommand,),
             {"registry": registry, "pool_seeds": pool_seeds, **attributes},
         )
-        monkeypatch.setattr("django_spec_cli.checks.get_commands", lambda: {"seeded": APP})
-        monkeypatch.setattr(
-            "django_spec_cli.checks.load_command_class", lambda app_name, name: command()
-        )
+        monkeypatch.setattr(f"{MODULE}.get_commands", lambda: {"seeded": APP})
+        monkeypatch.setattr(f"{MODULE}.load_command_class", lambda app_name, name: command())
         return command, check_unguarded_specs(None)
 
     def test_an_optional_read_a_provider_requires_is_reported(
@@ -297,10 +302,8 @@ class TestADeclarationOnlyTheCliStampedReadRefuses:
         self, monkeypatch: pytest.MonkeyPatch, registry: SpecRegistry
     ) -> tuple[type, list[CheckMessage]]:
         command = type("Command", (SpecCommand,), {"registry": registry})
-        monkeypatch.setattr("django_spec_cli.checks.get_commands", lambda: {"seeded": APP})
-        monkeypatch.setattr(
-            "django_spec_cli.checks.load_command_class", lambda app_name, name: command()
-        )
+        monkeypatch.setattr(f"{MODULE}.get_commands", lambda: {"seeded": APP})
+        monkeypatch.setattr(f"{MODULE}.load_command_class", lambda app_name, name: command())
         return command, check_unguarded_specs(None)
 
     def test_the_spec_is_reported_as_w004_naming_it_and_the_command_is_no_w003(
@@ -330,8 +333,8 @@ class TestADeclarationOnlyTheCliStampedReadRefuses:
         registry = SpecRegistry()
         registry.register("open", ServiceSpec(service=_echo, permissions=[Unrestricted()]))
         Bare.registry = registry
-        monkeypatch.setattr("django_spec_cli.checks.get_commands", lambda: {"bare": APP})
-        monkeypatch.setattr("django_spec_cli.checks.load_command_class", lambda *_: Bare())
+        monkeypatch.setattr(f"{MODULE}.get_commands", lambda: {"bare": APP})
+        monkeypatch.setattr(f"{MODULE}.load_command_class", lambda *_: Bare())
         assert [m.id for m in check_unguarded_specs(None)] == ["django_spec_cli.W001"]
 
     def test_a_spec_both_reads_refuse_is_reported_once(
@@ -389,7 +392,7 @@ class TestDjangoSOwnCommands:
             loaded.append(app_name)
             return load_command_class(app_name, name)
 
-        monkeypatch.setattr("django_spec_cli.checks.load_command_class", recording)
+        monkeypatch.setattr(f"{MODULE}.load_command_class", recording)
         check_unguarded_specs(None)
         assert APP in loaded
         assert "django.core" not in loaded
@@ -398,9 +401,9 @@ class TestDjangoSOwnCommands:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # get_commands maps an overridden name to the overriding app, so the walk skips by app.
-        monkeypatch.setattr("django_spec_cli.checks.get_commands", lambda: {"shell": APP})
+        monkeypatch.setattr(f"{MODULE}.get_commands", lambda: {"shell": APP})
         monkeypatch.setattr(
-            "django_spec_cli.checks.load_command_class",
+            f"{MODULE}.load_command_class",
             lambda app_name, name: load_command_class(app_name, "unguarded_report"),
         )
         assert [m.msg.split(" authorizes")[0] for m in check_unguarded_specs(None)] == [

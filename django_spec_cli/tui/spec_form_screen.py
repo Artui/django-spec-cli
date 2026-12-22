@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 from django_service_specs import (
     DispatchError,
@@ -21,7 +21,7 @@ from django_service_specs import (
 from rich.text import Text
 from textual import on
 from textual.app import ComposeResult
-from textual.binding import Binding
+from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Footer, Header, Input, Select, Static, Switch, TextArea
@@ -44,7 +44,7 @@ class SpecFormScreen(Screen[None]):
     SpecFormScreen #prompt { color: $warning; }
     """
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         Binding("ctrl+s", "run", "Run", priority=True),
         Binding("escape", "back", "Back"),
     ]

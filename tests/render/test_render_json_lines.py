@@ -51,7 +51,7 @@ def test_values_json_has_no_type_for_are_encoded_as_django_encodes_them() -> Non
         [
             {
                 "price": Decimal("12.50"),
-                "at": dt.datetime(2024, 6, 1, 12, 0, tzinfo=dt.timezone.utc),
+                "at": dt.datetime(2024, 6, 1, 12, 0, tzinfo=dt.UTC),
                 "on": dt.date(2024, 6, 1),
                 "key": key,
                 "status": gettext_lazy("Draft"),

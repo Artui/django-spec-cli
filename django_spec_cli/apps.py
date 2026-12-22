@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.apps import AppConfig
 from django.core.checks import register
 
-from django_spec_cli.checks import check_unguarded_specs
+from django_spec_cli.check_unguarded_specs import check_unguarded_specs
 
 
 class DjangoSpecCliConfig(AppConfig):

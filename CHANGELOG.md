@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   actor or `None`, never its default.
 - A `resolve_as_user` override is called for `--impersonator` too, once for each person.
 
+### Removed
+
+- **Python 3.10.** `requires-python` is `>=3.11`; Python 3.10 reached its end of life in
+  October 2026. 0.11.0 is the last release that supports it, and pip keeps an install on 3.10
+  there. No supported Django version is dropped.
+
 ## [0.11.0] — 2026-12-22
 
 ### Added
