@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from django_service_specs import DEFAULT_POOL_SEEDS, RegisteredSpec, SpecRegistry
+from django_service_specs import DEFAULT_POOL_SEEDS, RegisteredSpec, ServerArguments, SpecRegistry
 
 from django_spec_cli.tui.spec_tui import SpecTui
 
@@ -18,12 +18,14 @@ def app_over(
     principal: Any = None,
     refusals: dict[str, str] | None = None,
     css_path: Path | None = None,
+    server_arguments: dict[str, ServerArguments] | None = None,
 ) -> SpecTui:
     return SpecTui(
         entries=entries_of(registry),
         refusals=refusals or {},
         principal=principal,
         pool_seeds=DEFAULT_POOL_SEEDS,
+        server_arguments=server_arguments or {},
         command_label="notes",
         css_path=css_path,
     )

@@ -68,6 +68,9 @@ Any spec that is not a list selector opens a form with a field per parameter its
 subcommand would take: a choice list for declared choices, a switch for a boolean, a
 text area with one value per line for an array, and a text field otherwise.
 
+- **A name in the command's [`server_arguments`](index.md#server-arguments) has no field**,
+  on the form or in a changelist's filter bar. A bound value is sent with every run, and
+  outranks one a row's action binds.
 - **A field left untouched sends nothing**, as an option left off the command line, so
   a default applies. A switch starts at its declared default and is sent once it has been
   toggled; a required one is always sent, as it reads.

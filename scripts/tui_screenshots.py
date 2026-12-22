@@ -90,6 +90,7 @@ def _app() -> SpecTui:
         refusals={},
         principal=SimpleNamespace(is_authenticated=True),
         pool_seeds=DEFAULT_POOL_SEEDS,
+        server_arguments={},
         command_label="library",
     )
 

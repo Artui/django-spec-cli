@@ -25,7 +25,7 @@ the import path, the system check ids and the setting key are this package's.
 pip install django-spec-cli
 ```
 
-Python 3.10 or later, Django 4.2 or later, and `django-service-specs` 0.47.0 or
+Python 3.10 or later, Django 4.2 or later, and `django-service-specs` 0.49.0 or
 later, which it installs.
 
 ## Quickstart
@@ -68,8 +68,9 @@ paged, filterable table. See [the docs page](https://artui.github.io/django-spec
 
 List `"django_spec_cli"` in `INSTALLED_APPS` and `manage.py check` reports
 every open spec a `SpecCommand` serves as `django_spec_cli.W001`, a command
-that could not be loaded as `django_spec_cli.W003`, and a spec the kernel's
-`check_seeds` refuses under the command's `pool_seeds` as `django_spec_cli.W004`.
+that could not be loaded as `django_spec_cli.W003`, and a spec the kernel
+refuses as declared, under the command's `pool_seeds` and `server_arguments`, as
+`django_spec_cli.W004`.
 A run of a spec W004 reports is refused whether or not the app is listed. The
 command itself needs no app listed.
 

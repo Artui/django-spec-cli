@@ -6,8 +6,17 @@ from typing import Any
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import SynchronousOnlyOperation
-from django_service_specs import DispatchResult, InvalidArguments, dispatch, present
+from django.core.exceptions import ImproperlyConfigured, SynchronousOnlyOperation
+from django_service_specs import (
+    DispatchResult,
+    InvalidArguments,
+    ServerArguments,
+    ServiceSpec,
+    SpecRegistry,
+    Unrestricted,
+    dispatch,
+    present,
+)
 from textual.color import Color
 from textual.widgets import OptionList, Static
 from textual.worker import WorkerFailed
@@ -17,6 +26,7 @@ from django_spec_cli.tui.specs_screen import SpecsScreen
 from tests.commands_app.management.commands import notes
 from tests.dispatch_app.models import Note
 from tests.tui.utils import app_over, entries_of
+from tests.utils import CodedUnderCli
 
 LIST_NOTES = entries_of(notes.registry)["list-notes"]
 
@@ -49,6 +59,31 @@ class TestOffTheLoop:
         # What the thread is for: the loop is no place for a sync ORM call.
         with pytest.raises(SynchronousOnlyOperation):
             present(LIST_NOTES.spec, dispatch(LIST_NOTES.spec, principal=owner, arguments={}))
+
+    async def test_the_server_s_value_outranks_the_arguments_a_screen_hands_over(
+        self, owner: Any
+    ) -> None:
+        bindings = {"list_notes": ServerArguments(values={"search": "nothing like it"})}
+        app = app_over(notes.registry, owner, server_arguments=bindings)
+        async with app.run_test():
+            worker = app.call_off_loop(LIST_NOTES, {"search": "written"}, lambda r: list(r.value))
+            assert await worker.wait() == []
+
+    async def test_a_bound_value_is_checked_against_what_the_spec_declares_to_the_screens(
+        self, owner: Any
+    ) -> None:
+        spec = ServiceSpec(
+            service=lambda *, data: data, permissions=[Unrestricted()], validator=CodedUnderCli()
+        )
+        coded = SpecRegistry()
+        coded.register("coded", spec)
+        bindings = {"coded": ServerArguments(values={"code": "abc"})}
+        app = app_over(coded, owner, server_arguments=bindings)
+        async with app.run_test():
+            worker = app.call_off_loop(coded.get("coded"), {}, lambda result: result)
+            with pytest.raises(WorkerFailed) as caught:
+                await worker.wait()
+        assert isinstance(caught.value.error, ImproperlyConfigured)
 
     async def test_a_refusal_reaches_whoever_waits(self, owner: Any) -> None:
         app = app_over(notes.registry, owner)

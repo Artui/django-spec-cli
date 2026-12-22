@@ -15,6 +15,7 @@ from django_service_specs import (
     Parameters,
     SelectorKind,
     SelectorSpec,
+    ServerArguments,
     ServiceError,
     ServiceSpec,
     SpecRegistry,
@@ -197,6 +198,17 @@ class TestARead:
             await _fill(pilot, screen, id="999")
             await _run(pilot, screen)
             assert _text(screen, "#result") == "Not found."
+
+    async def test_a_bound_required_read_has_no_field_and_reaches_the_selector(
+        self, owner: Any, note: Note
+    ) -> None:
+        bindings = {"note": ServerArguments(values={"pk": note.pk})}
+        app = app_over(registry, owner, server_arguments=bindings)
+        async with app.run_test() as pilot:
+            screen = await _open(app, pilot, "note")
+            assert not screen.query("#field-pk")
+            await _run(pilot, screen)
+            assert "Old" in _text(screen, "#result")
 
     async def test_a_row_that_is_not_there_reads_not_found(self, owner: Any) -> None:
         app = app_over(registry, owner)

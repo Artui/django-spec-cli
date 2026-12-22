@@ -27,7 +27,7 @@ pip install django-spec-cli
 ```
 
 It installs [`django-service-specs`](https://artui.github.io/django-service-specs/), the kernel whose specs it serves,
-from 0.47.0, on Python 3.10 and Django 4.2 or later. The command line was the
+from 0.49.0, on Python 3.10 and Django 4.2 or later. The command line was the
 kernel's `commands/` subpackage, and moved here so the kernel carries no
 transport.
 
@@ -64,6 +64,49 @@ a selector - names the seeds on the class, as
 does:
 `pool_seeds = DEFAULT_POOL_SEEDS.extend(tenant=current_tenant)`. Without it a
 callable asking for a seed nobody registered fails as it would in `dispatch`.
+
+### Arguments the command answers itself { #server-arguments }
+
+A spec shared with other mounts may declare an argument this command should not
+ask for. `server_arguments` maps the name a spec is registered under to the kernel's
+[`ServerArguments`][django_service_specs.types.server_arguments.ServerArguments]:
+`values` are bound, and `withheld` names are neither offered nor taken. This command
+serves the registry above, and its `list-notes` lists only the shopping notes:
+
+```python
+--8<--
+docs/examples/commands.py:server_arguments
+--8<--
+```
+
+```text
+$ python manage.py shopping list-notes --as-user 1 --json
+{"id":2,"title":"Shopping"}
+$ python manage.py shopping list-notes --as-user 1 --json --search draft
+manage.py shopping: error: unrecognized arguments: --search draft
+```
+
+- **A bound value reaches the spec whatever was sent**, and satisfies a required
+  parameter, so nobody is asked for it. The permission check, the selector and
+  every provider read the one value.
+- **A withheld name is absent**, so the callable's own default answers. One no call
+  could do without is refused as declared.
+- **Neither has an option.** Both are missing from `--help`, from the line naming what
+  a command line cannot send, and from the [`--tui` screens](tui.md). A name withheld
+  no longer clashes with one of the command's own options.
+- **The binding is the command's, not the spec's.** The same spec under another
+  command, or over HTTP, still takes both arguments.
+- **A key naming no registry entry** is refused with `ImproperlyConfigured` when the
+  parser is built. The key is the registered name, `list_notes`, not the subcommand.
+- **A binding the kernel refuses is refused for its spec alone**: a name the spec does
+  not declare, one of its `context_arguments`, a name a seed or a typed provider fills, or a
+  value its parameter does not take. A run of the spec, its `--help` and
+  `django_spec_cli.W004` give the reason, as for any
+  [spec refused as declared](#open-specs-explain).
+- **A Validator that declares differently to `"cli"` is read both ways.** A bound value
+  has to fit what it declares outside a call and what it declares to a command.
+- **The values are fixed.** One that depends on the user a run is made as belongs in
+  the spec's `kwargs` provider, which is handed `user`.
 
 The command does not need `django_spec_cli` or `django_service_specs` in
 `INSTALLED_APPS`. Listing `django_spec_cli` adds the
@@ -127,6 +170,7 @@ Some parameters have no option:
   is annotated to answer, since a value sent for it would be dropped, and a
   `reflected` read named like a seed `pool_seeds` registers, since the seed
   fills it and dispatch refuses an argument of its name.
+- **A name in the command's [`server_arguments`](#server-arguments)**, bound or withheld.
 - **A file**, or an array of files: no text on a command line is a file's
   bytes. The subcommand's help names them, and a spec that requires one cannot
   be run from the command line.
@@ -168,7 +212,9 @@ docs/examples/commands.py:by_username
 The contract is: return a user, or raise `PrincipalUnavailable`, which ends
 the run with exit status 5. Anything else the method raises is a bug in it,
 and propagates with its traceback. An override need not refuse a deactivated
-user itself, since `dispatch` refuses one whatever the lookup returns.
+user itself, since `dispatch` refuses one whatever the lookup returns. The user is
+one principal: the kernel's `ActingFor`, a principal acting for another, is refused
+as nobody who can sign in, with exit status 5.
 
 The command passes no `Grant`, so the spec's permission checks run for that
 user as they would for a request from them:
@@ -358,6 +404,11 @@ ends with the same sentence as `ImproperlyConfigured` whatever was sent, and
 `--explain` work as before. A spec both reads refuse is reported once, with the
 `check_seeds` reason.
 
+It holds too for a spec whose [`server_arguments`](#server-arguments) the kernel's
+[`check_sources`][django_service_specs.sources.check_sources.check_sources] or
+[`check_server_arguments`][django_service_specs.dispatch.check_server_arguments.check_server_arguments]
+refuses under the command's `pool_seeds`.
+
 A `Parameter` is optional unless it says `required=True`, so a read declared
 plainly over a keyword with no default is one such declaration:
 
@@ -444,7 +495,8 @@ docs/examples/commands.py:transport
   transport is none.
 - **Seams.** The value is not configurable: a subclass cannot change what a
   run stamps. What a subclass can supply is `resolve_as_user`, who the run is
-  made as, and `pool_seeds`, which adds a keyword to the pool every callable
+  made as, `server_arguments`, the arguments the command answers itself, and
+  `pool_seeds`, which adds a keyword to the pool every callable
   may declare, so an entry a project needs in every call is a seed rather
   than a key of the dict.
 

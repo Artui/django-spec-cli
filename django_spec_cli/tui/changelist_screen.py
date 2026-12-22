@@ -12,6 +12,7 @@ from django_service_specs import (
     OutputPage,
     PoolSeeds,
     RegisteredSpec,
+    ServerArguments,
     ServiceError,
     SpecRegistry,
     coerce_flat,
@@ -69,6 +70,7 @@ class ChangelistScreen(Screen[None]):
         entries: Mapping[str, RegisteredSpec],
         refusals: Mapping[str, str],
         pool_seeds: PoolSeeds,
+        server_arguments: Mapping[str, ServerArguments],
         command: str,
         call: Callable[..., Worker[Any]],
     ) -> None:
@@ -84,9 +86,11 @@ class ChangelistScreen(Screen[None]):
         self._call = call
         self._command = command
         self._pool_seeds = pool_seeds
+        self._server_arguments = dict(server_arguments)
         self._registry = SpecRegistry(self.entries.values())
         self._subcommands = {held.name: name for name, held in self.entries.items()}
-        self._parameters = sendable(self.spec, pool_seeds, call_context())
+        server = self._server_arguments.get(entry.name)
+        self._parameters = sendable(self.spec, pool_seeds, call_context(), server)
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -162,6 +166,7 @@ class ChangelistScreen(Screen[None]):
             subcommand,
             self.entries[subcommand],
             pool_seeds=self._pool_seeds,
+            server_arguments=self._server_arguments.get(self.entries[subcommand].name),
             command=self._command,
             call=self._call,
             bound=links[chosen]["arguments"],

@@ -31,7 +31,10 @@ Registered by `DjangoSpecCliConfig`, so a project gets them by listing
   specs, if it serves any, were not checked.
 - **`django_spec_cli.W004`**: the kernel's
   [`check_seeds`][django_service_specs.dispatch.check_seeds.check_seeds]
-  refuses a spec a `SpecCommand` serves, under the command's `pool_seeds`.
+  refuses a spec a `SpecCommand` serves, under the command's `pool_seeds`, or
+  [`check_sources`][django_service_specs.sources.check_sources.check_sources] or
+  [`check_server_arguments`][django_service_specs.dispatch.check_server_arguments.check_server_arguments]
+  refuses the command's `server_arguments` for it.
   Once per refused spec. A run of it is refused with the same sentence,
   whether or not the warning is silenced.
 

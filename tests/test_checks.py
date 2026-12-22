@@ -16,6 +16,7 @@ from django_service_specs import (
     Parameter,
     Parameters,
     PoolSeeds,
+    ServerArguments,
     ServiceSpec,
     SpecRegistry,
     UnguardedReason,
@@ -189,8 +190,13 @@ class TestADeclarationTheKernelRefuses:
         monkeypatch: pytest.MonkeyPatch,
         registry: SpecRegistry,
         pool_seeds: PoolSeeds = DEFAULT_POOL_SEEDS,
+        **attributes: Any,
     ) -> tuple[type, list[CheckMessage]]:
-        command = type("Command", (SpecCommand,), {"registry": registry, "pool_seeds": pool_seeds})
+        command = type(
+            "Command",
+            (SpecCommand,),
+            {"registry": registry, "pool_seeds": pool_seeds, **attributes},
+        )
         monkeypatch.setattr("django_spec_cli.checks.get_commands", lambda: {"seeded": APP})
         monkeypatch.setattr(
             "django_spec_cli.checks.load_command_class", lambda app_name, name: command()
@@ -248,6 +254,27 @@ class TestADeclarationTheKernelRefuses:
         seeds = DEFAULT_POOL_SEEDS.extend(tenant=lambda: "acme")
         _, seeded = self._walk(monkeypatch, registry, pool_seeds=seeds)
         assert seeded == []
+
+    def test_a_binding_the_kernel_refuses_is_w004_for_its_spec_alone(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        registry = SpecRegistry()
+        for name in ("bound", "free"):
+            registry.register(name, _project_spec(required=True))
+        bindings = {"bound": ServerArguments(values={"nope": 1})}
+        command, messages = self._walk(monkeypatch, registry, server_arguments=bindings)
+        assert [(m.id, m.obj) for m in messages] == [("django_spec_cli.W004", command)]
+        assert messages[0].msg.startswith("'bound' in manage.py seeded cannot run as declared")
+        assert "names nope, which the spec does not declare" in messages[0].msg
+
+    def test_a_binding_naming_no_entry_is_w003(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        registry = SpecRegistry()
+        registry.register("served", _project_spec(required=True))
+        _, messages = self._walk(
+            monkeypatch, registry, server_arguments={"nope": ServerArguments()}
+        )
+        assert [m.id for m in messages] == ["django_spec_cli.W003"]
+        assert "server_arguments names ['nope']" in messages[0].msg
 
 
 class _SeedNamedUnderCli(Validator):

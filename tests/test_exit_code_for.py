@@ -6,6 +6,7 @@ from django_service_specs import (
     REFUSALS,
     ActionUnavailable,
     AdditionalInputRequired,
+    ConflictingArguments,
     ContextRowNotFound,
     DispatchError,
     InvalidArguments,
@@ -28,6 +29,7 @@ from django_spec_cli.types.exit_code import ExitCode
 EXPECTED: dict[type[Exception], ExitCode] = {
     DispatchError: ExitCode.INVALID_ARGUMENTS,
     InvalidArguments: ExitCode.INVALID_ARGUMENTS,
+    ConflictingArguments: ExitCode.INVALID_ARGUMENTS,
     NotPermitted: ExitCode.NOT_PERMITTED,
     PermissionCheckDenied: ExitCode.NOT_PERMITTED,
     PrincipalUnavailable: ExitCode.PRINCIPAL_UNAVAILABLE,
@@ -48,8 +50,8 @@ class _Denies(PermissionCheck):
 
 
 def _instance(kind: type[Exception]) -> Exception:
-    if kind is InvalidArguments:
-        return InvalidArguments({"title": ["Required."]})
+    if kind in (InvalidArguments, ConflictingArguments):
+        return kind({"title": ["Required."]})
     if kind is PermissionCheckDenied:
         # Built as ``authorize`` raises it: the check that answered and the spec declaring it.
         check = _Denies()
