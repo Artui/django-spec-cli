@@ -757,6 +757,9 @@ is greyed with the reason and cannot be chosen, as the command line refuses to r
 subcommand would take: a choice list for declared choices, a switch for a boolean, a
 text area with one value per line for an array, and a text field otherwise.</p>
 <ul>
+<li><strong>A name in the command's <a href="../#server-arguments"><code>server_arguments</code></a> has no field</strong>,
+  on the form or in a changelist's filter bar. A bound value is sent with every run, and
+  outranks one a row's action binds.</li>
 <li><strong>A field left untouched sends nothing</strong>, as an option left off the command line, so
   a default applies. A switch starts at its declared default and is sent once it has been
   toggled; a required one is always sent, as it reads.</li>

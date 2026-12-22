@@ -1059,7 +1059,10 @@ command reads - <code>SpecRegistry</code>, <code>dispatch</code>, the refusals -
   specs, if it serves any, were not checked.</li>
 <li><strong><code>django_spec_cli.W004</code></strong>: the kernel's
   <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.dispatch.check_seeds.check_seeds"><code>check_seeds</code></a>
-  refuses a spec a <code>SpecCommand</code> serves, under the command's <code>pool_seeds</code>.
+  refuses a spec a <code>SpecCommand</code> serves, under the command's <code>pool_seeds</code>, or
+  <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.sources.check_sources.check_sources"><code>check_sources</code></a> or
+  <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.dispatch.check_server_arguments.check_server_arguments"><code>check_server_arguments</code></a>
+  refuses the command's <code>server_arguments</code> for it.
   Once per refused spec. A run of it is refused with the same sentence,
   whether or not the warning is silenced.</li>
 </ul>
@@ -1094,7 +1097,9 @@ registries under two command names. It is read when the parser is built,
 and a command naming none is refused then, as <code>ImproperlyConfigured</code>.
 <code>pool_seeds</code> names the seeds the specs' callables are resolved with, as
 <code>pool_seeds</code> on django-spec-html's <code>SpecView</code> does, for a registry
-whose callables read one.</p>
+whose callables read one. <code>server_arguments</code> names the arguments the
+command supplies, or keeps from the command line, for the spec of each
+registry entry it is keyed by (below).</p>
 <p>It is run as <code>manage.py &lt;command&gt; &lt;spec&gt; --as-user USER [--json|--table]
 [--option value ...]</code>, or <code>manage.py &lt;command&gt; --explain</code>:</p>
 <ul>
@@ -1107,6 +1112,15 @@ whose callables read one.</p>
   fills, and required only where dispatch refuses leaving it out.
   No option is matched by a prefix: an abbreviation is refused rather
   than read as whichever option it begins.</li>
+<li><strong>An argument <code>server_arguments</code> binds or withholds has no option.</strong>
+  It maps a registry entry's name to the kernel's
+  <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.types.server_arguments.ServerArguments"><code>ServerArguments</code></a>,
+  since the binding is the mount's and a shared spec does not carry it. A
+  name in <code>values</code> reaches the spec as the value there, whatever was
+  sent, and satisfies a required parameter; one in <code>withheld</code> is absent,
+  so the callable's own default answers. Neither is in <code>--help</code> or on
+  the <code>--tui</code> screens, and typing one is a usage error. A key naming no
+  registry entry is refused with the command, as <code>ImproperlyConfigured</code>.</li>
 <li><strong><code>--as-user</code> is required.</strong> Its value goes through
   <a class="autorefs autorefs-internal" title="resolve_as_user" href="#django_spec_cli.spec_command.SpecCommand.resolve_as_user"><code>resolve_as_user</code></a>,
   and the user it returns is the principal <code>dispatch</code> runs the spec
@@ -1143,7 +1157,12 @@ whose callables read one.</p>
   that refusal for its spec alone. Its subcommand takes no option and its
   <code>--help</code> gives the reason; a run raises it as above, and W004 reports
   it too
-  (test_a_run_of_it_is_refused_with_the_kernel_s_reason_whatever_is_sent).</li>
+  (test_a_run_of_it_is_refused_with_the_kernel_s_reason_whatever_is_sent).
+  So is a spec whose <code>server_arguments</code> the kernel refuses, by
+  <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.sources.check_sources.check_sources"><code>check_sources</code></a>
+  for one of the spec's <code>context_arguments</code>, or by
+  <a class="autorefs autorefs-external" href="https://artui.github.io/django-service-specs/reference/#django_service_specs.dispatch.check_server_arguments.check_server_arguments"><code>check_server_arguments</code></a>
+  for a name or a value that cannot hold.</li>
 <li><strong><code>--tui --as-user USER</code></strong> opens the terminal screens over every spec,
   with the <code>tui</code> extra installed. <code>tui_css</code> names a Textual stylesheet
   they are styled with, a path read against the directory of the module
@@ -1234,7 +1253,8 @@ what lets <code>--help</code> list every spec.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>the class names no <code>SpecRegistry</code>; two
+                <p>the class names no <code>SpecRegistry</code>;
+<code>server_arguments</code> has a key naming no registry entry; two
 entries are one subcommand, <code>a_b</code> and <code>a-b</code>; or a spec
 parameter maps to an option the command owns - <code>--as-user</code>,
 <code>--json</code>, <code>--table</code>, or one of Django's own, such as
@@ -1276,7 +1296,8 @@ which ends the run with <code>ExitCode.PRINCIPAL_UNAVAILABLE</code>. Anything
 else an override raises is a bug in the lookup, and propagates. An
 override need not refuse a deactivated user itself: <code>dispatch</code>
 refuses one whatever the lookup returns. A lookup answering <code>None</code>
-or an anonymous user is refused the same way, by the command. There is
+or an anonymous user is refused the same way, by the command, and so is
+the kernel's <code>ActingFor</code>: a run is made as one user. There is
 no fallback to an anonymous user and no user of the command's own.</p>
 
 
