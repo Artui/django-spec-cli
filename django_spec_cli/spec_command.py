@@ -264,7 +264,7 @@ class SpecCommand(BaseCommand):
                 metavar="USER",
                 help="The user the operation runs as, and is checked and recorded for.",
             )
-            # A file spec keeps both unlisted and ungrouped: 3.10's usage asserts on a hidden group.
+            # A file spec keeps both unlisted and ungrouped: 3.12.0 asserts on a hidden group.
             formats = subparser if file is not None else subparser.add_mutually_exclusive_group()
             formats.add_argument(
                 "--json",
