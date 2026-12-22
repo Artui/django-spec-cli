@@ -27,7 +27,7 @@ pip install django-spec-cli
 ```
 
 It installs [`django-service-specs`](https://artui.github.io/django-service-specs/), the kernel whose specs it serves,
-from 0.47.0, on Python 3.10 and Django 4.2 or later. The command line was the
+from 0.49.0, on Python 3.10 and Django 4.2 or later. The command line was the
 kernel's `commands/` subpackage, and moved here so the kernel carries no
 transport.
 
@@ -103,6 +103,8 @@ manage.py shopping: error: unrecognized arguments: --search draft
   value its parameter does not take. A run of the spec, its `--help` and
   `django_spec_cli.W004` give the reason, as for any
   [spec refused as declared](#open-specs-explain).
+- **A Validator that declares differently to `"cli"` is read both ways.** A bound value
+  has to fit what it declares outside a call and what it declares to a command.
 - **The values are fixed.** One that depends on the user a run is made as belongs in
   the spec's `kwargs` provider, which is handed `user`.
 
@@ -210,7 +212,9 @@ docs/examples/commands.py:by_username
 The contract is: return a user, or raise `PrincipalUnavailable`, which ends
 the run with exit status 5. Anything else the method raises is a bug in it,
 and propagates with its traceback. An override need not refuse a deactivated
-user itself, since `dispatch` refuses one whatever the lookup returns.
+user itself, since `dispatch` refuses one whatever the lookup returns. The user is
+one principal: the kernel's `ActingFor`, a principal acting for another, is refused
+as nobody who can sign in, with exit status 5.
 
 The command passes no `Grant`, so the spec's permission checks run for that
 user as they would for a request from them:

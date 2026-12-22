@@ -20,6 +20,7 @@ from django.test import override_settings
 from django_service_specs import (
     DEFAULT_POOL_SEEDS,
     TRANSPORT_KEY,
+    ActingFor,
     ContextArguments,
     DataclassPresenter,
     FilePresenter,
@@ -859,6 +860,14 @@ class TestRefusals:
     def test_a_lookup_answering_an_anonymous_user_is_refused(self) -> None:
         command = command_over(notes.registry, resolve_as_user=lambda self, value: AnonymousUser())
         assert refused("ping", "--as-user", "x", command=command).returncode == 5
+
+    def test_a_lookup_answering_a_chain_is_refused(self, owner: Any) -> None:
+        def resolve_as_user(self: SpecCommand, value: str) -> Any:
+            return ActingFor((owner, owner))
+
+        command = command_over(notes.registry, resolve_as_user=resolve_as_user)
+        error = refused("ping", "--as-user", "1", command=command)
+        assert error.returncode == int(ExitCode.PRINCIPAL_UNAVAILABLE)
 
     def test_a_setting_naming_no_format_is_refused_before_the_write(self, owner: Any) -> None:
         # Read after the run, it failed a rename that had already committed.
@@ -1947,13 +1956,17 @@ class TestServerArguments:
     def test_a_bound_value_is_checked_against_what_the_spec_declares_to_this_command(
         self, owner: Any
     ) -> None:
-        # The server's mistake: read as declared to no call, it would be the caller's exit 3.
+        # ``check_server_arguments`` reads the declaration made to no call, which takes "abc".
+        coded = replace(open_spec(lambda *, data: data), validator=CodedUnderCli())
         command = command_over(
-            registry_of(coded=replace(open_spec(lambda *, data: data), validator=CodedUnderCli())),
+            registry_of(coded=coded, ping=open_spec(lambda: "pong")),
             server_arguments={"coded": ServerArguments(values={"code": "abc"})},
         )
-        with pytest.raises(ImproperlyConfigured, match="code"):
+        command.create_parser("manage.py", "notes")
+        assert list(command._refused_by_declaration) == ["coded"]
+        with pytest.raises(ImproperlyConfigured, match="'coded' in manage.py .*code"):
             run("coded", "--as-user", str(owner.pk), command=command)
+        assert run("ping", "--as-user", str(owner.pk), command=command) == '"pong"\n'
 
     def test_the_screens_are_handed_the_bindings_and_the_refusal(
         self, owner: Any, opened: list[SpecTui]

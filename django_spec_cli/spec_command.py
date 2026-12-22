@@ -311,7 +311,8 @@ class SpecCommand(BaseCommand):
         else an override raises is a bug in the lookup, and propagates. An
         override need not refuse a deactivated user itself: ``dispatch``
         refuses one whatever the lookup returns. A lookup answering ``None``
-        or an anonymous user is refused the same way, by the command. There is
+        or an anonymous user is refused the same way, by the command, and so is
+        the kernel's ``ActingFor``: a run is made as one user. There is
         no fallback to an anonymous user and no user of the command's own.
         """
         return resolve_principal(value)
@@ -380,13 +381,14 @@ class SpecCommand(BaseCommand):
             self.stderr.write(written, style_func=str)
 
     def _sendable(self, entry: RegisteredSpec) -> Parameters:
-        """What ``entry``'s subcommand takes, once the kernel accepts its ``server_arguments``."""
         spec = kernel_spec(entry.spec)
         context = call_context()
         server = self.server_arguments.get(entry.name)
         if server is not None:
             check_sources(spec, server_owned=server.names(), call_context=context)
             check_server_arguments(spec, server, pool_seeds=self.pool_seeds)
+            # The check reads the spec outside a call; this reads the values as declared to ``cli``.
+            apply_server_arguments(spec, {}, server, call_context=context)
         return sendable(spec, self.pool_seeds, context, server)
 
     def _declaration_refusal(self, entry: RegisteredSpec) -> ImproperlyConfigured | None:
