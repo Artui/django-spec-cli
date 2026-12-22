@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import ast
 import importlib
 import pkgutil
+from pathlib import Path
 from types import ModuleType
+
+import django_service_specs
 
 import django_spec_cli
 
@@ -58,3 +62,16 @@ def test_the_root_names_nothing_it_does_not_define() -> None:
 def test_the_root_serves_the_command_its_outcome_map_and_the_version() -> None:
     # The three root names no subpackage exports, so the walk above cannot see one go missing.
     assert {"SpecCommand", "exit_code_for", "__version__"} <= set(django_spec_cli.__all__)
+
+
+def test_every_name_taken_from_the_kernel_s_root_is_one_it_exports() -> None:
+    # ``from django_service_specs import schema`` is a module path the import hook cannot see.
+    taken = {
+        (path.name, alias.name)
+        for path in Path(django_spec_cli.__path__[0]).rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and node.module == "django_service_specs"
+        for alias in node.names
+    }
+    assert ("exit_code_for.py", "DispatchError") in taken
+    assert {(p, n) for p, n in taken if n not in django_service_specs.__all__} == set()

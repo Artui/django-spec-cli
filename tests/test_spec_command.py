@@ -1536,7 +1536,7 @@ class TestAFileSpec:
         assert "--json" not in text
 
     def test_help_wraps_with_many_options(self, capsys: pytest.CaptureFixture[str]) -> None:
-        # A wrapped usage line asserts in Python 3.10's argparse when hidden flags share a group.
+        # A wrapped usage line asserts in Python 3.12.0's argparse when hidden flags share a group.
         reads = Parameters.of(*(Parameter(f"long_option_number_{i}", "string") for i in range(8)))
         spec = ServiceSpec(
             service=lambda **_: b"",

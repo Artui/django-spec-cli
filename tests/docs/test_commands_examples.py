@@ -13,7 +13,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django_service_specs import UnguardedReason, UnguardedSpec
 
-from django_spec_cli.checks import check_unguarded_specs
+from django_spec_cli.check_unguarded_specs import check_unguarded_specs
 from django_spec_cli.report.unguarded_message import unguarded_message
 from docs.examples import commands
 from tests.dispatch_app.models import Note
@@ -121,10 +121,9 @@ def test_the_refused_spec_is_reported_as_w004_with_the_page_s_sentence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # The examples are no installed app, so the walk is pointed at the one command.
-    monkeypatch.setattr("django_spec_cli.checks.get_commands", lambda: {"drafts": "yourapp"})
-    monkeypatch.setattr(
-        "django_spec_cli.checks.load_command_class", lambda app_name, name: commands.Drafts()
-    )
+    check = "django_spec_cli.check_unguarded_specs"
+    monkeypatch.setattr(f"{check}.get_commands", lambda: {"drafts": "yourapp"})
+    monkeypatch.setattr(f"{check}.load_command_class", lambda app_name, name: commands.Drafts())
     assert check_unguarded_specs(None) == [
         Warning(
             _refused_line(),

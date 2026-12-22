@@ -1,209 +1,104 @@
 # django-spec-cli
 
-Guidance for working in this repository.
+Serves a `django-service-specs` registry (the kernel's) from `manage.py`: a project subclasses
+`SpecCommand`, names a `SpecRegistry`, and gets one subcommand per spec, or the terminal screens
+that `--tui` opens. It depends on Django and the kernel alone, never on DRF. Textual and Rich
+come with the `tui` extra, which a project may leave out.
 
-## What this package is
-
-The management-command transport for `django-service-specs`. A project
-subclasses `SpecCommand`, names a `SpecRegistry`, and `manage.py <command>`
-serves one subcommand per spec: an option for each parameter, a principal named
-by `--as-user`, the result as a table or JSON Lines, and an exit code for every
-refusal. Three system checks, `django_spec_cli.W001`, `W003` and `W004`,
-report a served spec that authorizes nothing, a command that cannot be loaded,
-and a spec the kernel refuses as declared, by `check_seeds` or for the command's
-`server_arguments`, whose run is refused too.
-
-It is the kernel's `commands/` subpackage, moved out with its history so that
-the kernel can carry no transport, and the kernel carries no copy of it from
-0.11.0. Two positions follow from the move:
-
-- **The kernel is read through its root and nothing else.** Every kernel name
-  this package uses is in `django_service_specs.__all__`, and every import of
-  one goes through `from django_service_specs import ...`. A separate
-  distribution that reaches a kernel module path breaks on the kernel's next
-  internal move, and nothing here would fail first.
-- **The kernel's behaviour is not restated here.** Dispatch, authorization,
-  argument coercion and the refusal types are the kernel's; this package maps
-  them onto argv, stdout and an exit status. The outcome map, `exit_code_for`,
-  is held against the kernel's own list of refusals with the kernel's
-  `unanswered_refusals`, so a refusal the kernel adds fails a test here.
+Dispatch, authorization, argument coercion and the refusal types are the kernel's. This package
+maps them onto options, stdout and an exit code, and restates none of them.
 
 ## Commands
 
-| Command | Does |
-| --- | --- |
-| `make init` | Sync all dependency groups and install the pre-commit hooks |
-| `make test` | pytest with the 100% line+branch coverage gate |
-| `make lint` | `ruff check` plus `ty check` |
-| `make format-check` | `ruff format --check --diff` (CI runs this; `make lint` does not) |
-| `make docs-build` | `mkdocs build --strict` |
-| `make release-bump VERSION=X.Y.Z` | Rewrite the version and promote the changelog section |
-| `RELEASE_BRANCH=release/X.Y.Z make release-check-branch` | Refuse a release branch whose version file, CHANGELOG heading or tag does not name X.Y.Z |
+- What CI checks, except the version matrix, the lowest declared versions, the scan of the
+  history for secrets and the version bump of a release branch:
+  `make lint format-check test docs-build && uv run pre-commit run --all-files`
+- One test file: `uv run pytest tests/test_checks.py --no-cov`. Without `--no-cov` it fails the
+  100% coverage gate, which counts the whole package.
+- The lowest declared versions: `uv lock --resolution lowest-direct --refresh`, then
+  `uv sync --frozen --all-groups --all-extras --python 3.11` and `uv run --no-sync pytest`. Name
+  the oldest supported Python, as CI does: the lowest pydantic does not build on the newest.
+  Restore `uv.lock` afterwards, because it records the resolution mode.
+- After changing a screen: `uv run python scripts/tui_screenshots.py` redraws the pictures in
+  `docs/img/`. A test runs the script, but does not compare its pictures with the committed ones.
 
-## Structural rules
+Style, layering, comment length and the like are checks, in `pyproject.toml` and
+`.pre-commit-config.yaml`; their messages say what to do.
 
-Non-negotiable. They keep the package navigable, and they are the kernel's.
+## Where code goes
 
-1. **One exported class or function per file.** The file is named after the
-   exported symbol in `snake_case`.
-2. **Private helpers used only in one file** stay in that file with a `_name`
-   prefix.
-3. **Non-exported helpers shared across files** go in that package's `utils.py`.
-4. **Top-level imports only.** Lazy or function-local imports are forbidden
-   unless the import targets a declared optional dependency gated behind an
-   opt-in. Document the reason inline. A circular import is never the reason
-   (rule 9).
-5. **Full type annotations on every function and method signature.** `Any` is
-   allowed only at the Django boundary where the type genuinely is `Any`.
-6. **`__init__.py` is the only re-export point.** Each `__init__.py` lists the
-   public surface in `__all__`. Internal modules import from leaf paths, never
-   from the package's `__init__`.
-7. **The package root is a table of contents, not a drawer.** It holds
-   `__init__.py`, `version.py`, `settings.py`, `apps.py`, `checks.py`, and the
-   two modules the whole package exists for: `spec_command.py`, the command
-   class, and `exit_code_for.py`, its outcome map. Everything else lives in a
-   subpackage named for a **concern**: `argv/` (parameters as options and back),
-   `render/` (a result on stdout), `report/` (what the system check says) and
-   `tui/` (the terminal screens `--tui` opens, the only package importing Textual,
-   which the root does not re-export).
-   `types/` is the one standing subpackage, for value types.
-8. **`types/` imports nothing else in the package.** A subpackage's `__init__`
-   re-exports its whole surface, so a module every subpackage imports must sit
-   in a package whose `__init__` pulls in nothing.
-9. **No `if TYPE_CHECKING:` guard.** A guard hides an import cycle from the
-   interpreter while the type checker still sees it. The ban is ruff's
-   `TID251`, so `make lint` and CI run it. Break a cycle by structure, never by
-   a function-local import (rule 4).
+- `argv/` turns a spec's parameters into options and back. `render/` writes a result or a
+  refusal. `report/` words what the system check, `--explain` and a refused spec say. `tui/`
+  holds the terminal screens. `types/` holds value types, and nothing that acts.
+- The package root holds the command, its outcome map, the settings reader, the app and its
+  check. Anything else goes in a subpackage named for a concern.
+- A helper that one file uses stays in it, with a leading underscore. One that several files
+  share goes in that subpackage's `utils.py`.
+- An exported name is in its subpackage's `__all__` and in the root's, and has an entry in
+  `docs/reference.md`. `tui` is the exception: the root does not name it, because importing the
+  package must not import Textual.
+- `checks.py` only re-exports `check_unguarded_specs`, for projects that import it from there.
+- One name for each thing: a rename replaces it everywhere and leaves no alias. The check ids and
+  the setting `SPEC_CLI_OUTPUT` are written out in full, never built from parts.
 
-## Naming the concepts
+## Boundaries
 
-**One spelling each, so a rename is a replace.** No aliases, no
-backwards-compatible second name, no re-export under an old spelling.
-`django-spec-cli` and `django_spec_cli` appear verbatim and nowhere derived, and
-so do the check ids and the setting key, `SPEC_CLI_OUTPUT`.
+- **The command is not an authorization boundary.** Whoever can run `manage.py` can run any code
+  the project can, and names any user with `--as-user`. It prevents mistakes and says who acted,
+  so an open spec is reported and never refused.
+- **Every run has a user and is checked against that user's permissions.** `--as-user` is
+  required, and the command passes the kernel no `Grant`. It opens no transaction of its own.
+- **What a caller may send is read in one place**, `sendable` in `argv/utils.py`, for the options
+  and the screens alike. It asks the kernel under the context that a run is stamped with, `cli`,
+  because a Validator may declare a field for that transport only.
+- **A spec's argument goes into argparse under `destination(name)`**, never under its own name:
+  a parameter called `settings` or `verbosity` would otherwise change how the command runs.
+- **A screen calls a spec through `SpecTui.call_off_loop`**, which works in a thread: Django's
+  ORM refuses a synchronous call on Textual's event loop.
 
-## Constraints that look like tidy-ups
+## Decisions that look like mistakes
 
-Each of these reads as an oversight and is not.
-
-- **The checks are registered by this package's own `AppConfig`.** A project
-  lists `"django_spec_cli"` in `INSTALLED_APPS` to get `W001`, `W003` and
-  `W004`. The kernel keeps the registry fact the check reads,
-  `unguarded_specs`, because another transport can ask the same question of a
-  registry. The kernel's own app stays importable and registers nothing, so
-  listing only it gets no check (`tests/test_checks.py`,
-  `test_the_kernel_s_app_registers_no_check_of_its_own`).
-- **The test settings list no kernel app.** The package needs nothing of the
-  kernel switched on, and the suite shows it.
+- **The app config here registers the system check**, and the kernel's app registers none, so a
+  project that lists only the kernel's gets no warning. The question the check asks,
+  `unguarded_specs`, stays in the kernel, because another transport can ask it too.
+- **`W003` reports any project command that fails to load**, even a plain one: before it loads,
+  nothing says whether it is a `SpecCommand`.
+- **There is no `W002`.** The kernel refuses a spec with empty `permissions` when it is built.
+- **`_CODES` in `exit_code_for.py` lists only the refusals that change the answer**, with a
+  subclass above its base. `EXPECTED` in its test names every refusal of the kernel, so one that
+  the kernel adds fails there until its exit code is chosen.
+- **An exception that no one declared is not caught.** It is a bug, and its traceback is how it
+  is found.
+- **A file spec's `--json` and `--table` are hidden, and in no exclusive group.** argparse in
+  early 3.11 and 3.12 releases fails an assertion when it wraps the usage of a group whose
+  options are all hidden.
+- **The test settings do not install the kernel as an app**, to show that nothing needs it.
 
 ## Tests
 
-`tests/` mirrors the source tree, one file per source file with the same name.
-`pytest-asyncio` runs in auto mode. The coverage gate is **100% line and
-branch**.
+- No DRF in any environment the suite runs in.
+- Every `console` block in `docs/index.md` is run, and its output and exit code compared, against
+  the commands in `docs/examples/commands.py`. Change the page and the example together.
+- When several checks can refuse the same input, choose an input that only the check under
+  test refuses, and assert its message.
+- Coverage sees `if a and b` as one branch. Have a test that fails without each condition.
 
-Never `# pragma: no cover`. If a branch cannot be reached, that is a signal to
-restructure the code, not to exempt it.
+## Types
 
-- **No DRF in any environment the suite runs in.** The kernel exists for
-  dispatch without it, and the `floor` job's install-alone step asserts the
-  same thing from outside.
-- **Where several checks can answer one input, size the test so the one it
-  names is the one that answers**, and assert which message came back.
-- **A multi-condition guard is one branch arc.** Name, beside the guard, the
-  test that fails without each condition.
+- `Any` only where the type really is `Any`, as a user or a spec's arguments are; a dataclass
+  rather than a `dict[str, Any]`.
 
-## Type checking
+## Traps
 
-`ty`, scoped to `django_spec_cli` via `[tool.ty.environment]`. The package
-ships `py.typed`, so consumers get the annotations.
-
-Never a mypy-style `# type: ignore` in the package - a pre-commit hook rejects
-it.
-
-## Comment budget
-
-`#` comments and docstrings both count, in the package and in the tests:
-
-- A class: at most three lines (its docstring plus comments in its body outside its methods).
-- A function or method: at most one line (docstring plus comments inside it, or directly
-  above it).
-- A module: nothing before the first import (no module docstring, no header comment); a
-  package `__init__.py` with nothing to export is empty.
-- Exempt: directives (`# noqa`, `# ty:`, `# vX.Y.Z` pins), migrations, and a docstring
-  the code or a test reads through `__doc__`, which is data.
-
-A docstring a `:::` page renders (the object, and its public members unless `members:`
-narrows them) is exempt too: it is the API reference. Comments around it still count.
-Condense rather than move: a reason that does not fit is cut, not relocated to prose
-elsewhere. The exception is a walkthrough comment inside a `--8<--` snippet section of a
-`docs/` example: its prose moves onto the page beside the include. A body left empty by a removed docstring takes `...`. Ruff's E501 is on at 100
-columns and `ruff format` never wraps a comment, so a line that does not fit is
-condensed, not wrapped; an unbreakable string such as a URL takes `# noqa: E501`. The workbench's
-`bin/comment-budget.py` lists the violations.
-
-## Linting and formatting
-
-`ruff` is the source of truth for both. Use `...` rather than `pass` for empty
-bodies.
-
-`make lint` does **not** run `ruff format --check`, and CI does. Run
-`uv run ruff format --check` before pushing.
-
-## Imports inside the package
-
-Absolute and fully qualified, never relative - `ban-relative-imports = "all"` is
-configured and enforced. isort order is stdlib, third party, first party.
-
-`from __future__ import annotations` goes at the top of every annotated file;
-`required-imports` enforces it, and re-export `__init__.py` files are exempt.
-
-## Compatibility floor
-
-| | Minimum | Tested against |
-| --- | --- | --- |
-| Python | 3.10 | 3.10 through 3.14 |
-| Django | 4.2 | 4.2, 5.0, 5.1, 5.2, 6.0, 6.1 |
-| django-service-specs | 0.49.0 | the newest release, and the floor in the `floor` job |
-
-The Python and Django floors are the kernel's, and cannot sit below them.
-
-## CI and pre-commit
-
-Seven jobs in `tests.yml`: `lint`, `docs`, `floor` (resolves every declared
-dependency at the bottom of its window and runs the suite there), `test` (the
-Python x Django matrix), `coverage-badge`, `secrets`, and the `tests-passed`
-gate that branch protection points at. `upstream-drift.yml` resolves the newest
-versions `pyproject.toml` allows on a schedule, which is how a kernel release
-that breaks this package is found.
-
-Pre-commit runs gitleaks, the standard hygiene hooks, ruff, ty, four convention
-guards (no local filesystem paths, no internal plan-step labels, no mypy-style
-type-ignore, no emoji or marker glyphs in any committed file) and
-`check-changelog`, which refuses a changelog a merge or rebase has silently
-rearranged.
+- The lowest kernel version is written in `pyproject.toml`, `README.md` and `docs/index.md`, and
+  no check compares them. The comment in `pyproject.toml` says what each raise was for.
 
 ## Releasing
 
-```
-make release-bump VERSION=X.Y.Z   # rewrites version.py, promotes the changelog
-# edit CHANGELOG.md to fill in the new section, review the diff
-# open a PR, get it reviewed, merge to main
-```
-
-Releases are **main-triggered**. The release job on `main` short-circuits to a
-no-op when a `vX.Y.Z` tag for the version in source already exists on origin,
-so an ordinary merge costs nothing. That guard is why the tag list starts at
-`v0.0.0`, a version never published: a repository with no tags reads its
-version as unreleased on the first push to `main` and runs a real release
-attempt. `0.1.0` is the first version on PyPI.
-
-A PR from `release/X.Y.Z` (a suffix, `release/X.Y.Z-anything`, is allowed) runs
-`make release-check-branch` in CI (the `release branch version` job): it fails until
-`version.py` reads X.Y.Z, CHANGELOG.md has a `## [X.Y.Z]` section and `vX.Y.Z` is not yet
-tagged, since a merge without the bump releases nothing.
-
-Publishing goes through a PyPI Trusted Publisher that names this repo, the
-workflow `release.yml` and the environment `pypi`. It lives on PyPI rather than
-in a checkout, so renaming that workflow file or that environment breaks the
-next release and nothing here fails first.
+- A merge to `main` publishes only when the version in `version.py` has no tag yet. A release
+  is a PR from `release/X.Y.Z` that includes `make release-bump VERSION=X.Y.Z`.
+- If a step of the release job fails, re-run the job, whichever step it was. Once the tag exists,
+  a re-run on the tagged commit skips the upload and does the rest. Never push the tag by hand:
+  it stands for a finished upload, so the re-run would never make one.
+- PyPI trusts the workflow file `release.yml` and the environment `pypi` by name. Renaming
+  either breaks the next release, and no check here fails first.
