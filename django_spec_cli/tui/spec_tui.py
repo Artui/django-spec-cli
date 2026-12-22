@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, ClassVar, TypeVar
 
 from django.db import connections
 from django_service_specs import (
@@ -18,7 +18,7 @@ from django_service_specs import (
     kernel_spec,
 )
 from textual.app import App
-from textual.binding import Binding
+from textual.binding import Binding, BindingType
 from textual.worker import Worker
 
 from django_spec_cli.argv.utils import call_context
@@ -34,7 +34,7 @@ class SpecTui(App[None]):
 
     Every call goes through ``dispatch`` as ``principal``, in a thread off Textual's event loop."""
 
-    BINDINGS = [Binding("q", "quit", "Quit")]
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("q", "quit", "Quit")]
 
     def __init__(
         self,

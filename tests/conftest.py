@@ -5,9 +5,5 @@ import pytest
 
 @pytest.fixture
 def keep_the_test_connection(monkeypatch: pytest.MonkeyPatch) -> None:
-    """For a test calling ``run_from_argv``, which closes every connection when it ends.
-
-    That would close the one the test's transaction is on. Opt-in rather than
-    autouse, so no other test runs with ``close_all`` patched out.
-    """
+    """Keep the test transaction's connection, which ``run_from_argv`` closes when it ends."""
     monkeypatch.setattr("django.db.connections.close_all", lambda: None)

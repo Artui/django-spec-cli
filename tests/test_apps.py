@@ -8,7 +8,7 @@ from django.core.checks.registry import registry
 
 import django_spec_cli.apps
 from django_spec_cli.apps import DjangoSpecCliConfig
-from django_spec_cli.checks import check_unguarded_specs
+from django_spec_cli.check_unguarded_specs import check_unguarded_specs
 from tests.utils import run_python
 
 
