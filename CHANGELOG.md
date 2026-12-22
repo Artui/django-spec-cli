@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-22
+
 ### Added
 
 - **`--impersonator USER`, who is really running the command.** Beside `--as-user`, on every
@@ -420,7 +422,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `django-service-specs>=0.10.0`, the first kernel release with every name the
   command reads at its root.
 
-[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Artui/django-spec-cli/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Artui/django-spec-cli/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Artui/django-spec-cli/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Artui/django-spec-cli/compare/v0.8.1...v0.9.0
