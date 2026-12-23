@@ -775,7 +775,7 @@ nothing else.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip<span class="w"> </span>install<span class="w"> </span>django-spec-cli
 </span></code></pre></div>
 <p>It installs <a href="https://artui.github.io/django-service-specs/"><code>django-service-specs</code></a>, the kernel whose specs it serves,
-from 0.50.0, on Python 3.11 and Django 4.2 or later. The command line was the
+from 0.51.0, on Python 3.11 and Django 4.2 or later. The command line was the
 kernel's <code>commands/</code> subpackage, and moved here so the kernel carries no
 transport.</p>
 <h2 id="what-it-is-not">What it is not<a class="headerlink" href="#what-it-is-not" title="Permanent link">&para;</a></h2>
@@ -1268,7 +1268,7 @@ plainly over a keyword with no default is one such declaration:</p>
 <p><code>manage.py check</code> reports it as <code>django_spec_cli.W004</code>, and
 <code>manage.py drafts retitle --as-user 1 --title Final</code> is refused with the same
 sentence:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>'retitle' in manage.py drafts cannot run as declared, and a run of it is refused: ServiceSpec.service requires the keyword(s) ['title'], declared as optional reads that nothing else fills, so a call leaving one out is refused as missing. Declare the read required, or give the keyword a default.
+<div class="language-text highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>'retitle' in manage.py drafts cannot run as declared, and a run of it is refused: ServiceSpec.service requires the keyword(s) ['title'], declared as optional reads that nothing else fills, so a call leaving one out is refused as missing. Declare the read required and drop any default it declares, or give the keyword a default.
 </span></code></pre></div>
 <p>All three are warnings, so a spec nobody runs never stops <code>migrate</code>, and
 <code>SILENCED_SYSTEM_CHECKS</code> silences one by id. Silencing <code>W004</code> hides the report
