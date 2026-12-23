@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Requires `django-service-specs>=0.51.0`** (from 0.50.0), which rewords the end of a refusal.
+  An optional read over a keyword with no default is now answered with "Declare the read
+  required and drop any default it declares, or give the keyword a default.", in the `W004`
+  warning and in the refusal of a run. Which specs are refused is unchanged.
+
 ## [0.12.0] — 2026-12-22
 
 ### Added

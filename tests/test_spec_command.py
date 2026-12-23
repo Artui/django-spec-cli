@@ -374,7 +374,8 @@ class TestADeclarationTheKernelRefuses:
         "'echo' in manage.py test_spec_command cannot run as declared, and a run of it is refused: "
         "ServiceSpec.kwargs requires the keyword(s) ['project'], declared as optional reads "
         "that nothing else fills, so a call leaving one out fails with the provider's own "
-        "TypeError. Declare the read required, or give the keyword a default."
+        "TypeError. Declare the read required and drop any default it declares, or give the "
+        "keyword a default."
     )
 
     def _command(self, **attributes: Any) -> SpecCommand:
