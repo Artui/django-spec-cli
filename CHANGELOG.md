@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-23
+
+### Changed
+
+- **Requires `django-service-specs>=0.51.0`** (from 0.50.0), which rewords the end of a refusal.
+  An optional read over a keyword with no default is now answered with "Declare the read
+  required and drop any default it declares, or give the keyword a default.", in the `W004`
+  warning, in the refusal of a run and on the `--tui` screens. Which specs are refused is
+  unchanged.
+
 ## [0.12.0] — 2026-12-22
 
 ### Added
@@ -422,7 +432,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `django-service-specs>=0.10.0`, the first kernel release with every name the
   command reads at its root.
 
-[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/Artui/django-spec-cli/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/Artui/django-spec-cli/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Artui/django-spec-cli/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Artui/django-spec-cli/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Artui/django-spec-cli/compare/v0.9.0...v0.10.0

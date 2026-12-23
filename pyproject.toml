@@ -61,7 +61,8 @@ dependencies = [
     # 0.48.0 adds ``check_sources``, which a spec's ``server_arguments`` are checked by,
     # and ``ConflictingArguments`` to ``REFUSALS``.
     # 0.50.0 has ``Impersonating``, which --impersonator dispatches.
-    "django-service-specs>=0.50.0",
+    # 0.51.0 rewords the end of ``check_seeds``' refusal, which the tests and docs quote.
+    "django-service-specs>=0.51.0",
 ]
 
 [project.optional-dependencies]
@@ -218,7 +219,7 @@ skip-magic-trailing-comma = false
 root = ["./django_spec_cli"]
 
 [tool.bumpversion]
-current_version = "0.12.0"
+current_version = "0.13.0"
 allow_dirty = false
 commit = false
 tag = false
