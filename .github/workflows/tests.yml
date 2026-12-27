@@ -158,6 +158,12 @@ jobs:
           print("BASE IMPORT OK", django_spec_cli.__version__, django.get_version())
           PY
 
+      # An import proves nothing about a run, and the suite runs beside extras and
+      # dev groups that can hold a dependency above its floor. So commands are run
+      # on the bare install above; the script adds nothing to it.
+      - name: Run commands on the package installed alone, at its floors
+        run: .venv-floor/bin/python scripts/run_at_floors.py
+
   test:
     name: ${{ matrix.python-version }} / Django ${{ matrix.django-version }}
     runs-on: ubuntu-latest
