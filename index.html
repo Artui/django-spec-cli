@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -29,10 +29,10 @@
       
     
     
-      <link rel="stylesheet" href="assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -775,7 +775,7 @@ nothing else.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip<span class="w"> </span>install<span class="w"> </span>django-spec-cli
 </span></code></pre></div>
 <p>It installs <a href="https://artui.github.io/django-service-specs/"><code>django-service-specs</code></a>, the kernel whose specs it serves,
-from 0.51.0, on Python 3.11 and Django 4.2 or later. The command line was the
+from 0.53.0, on Python 3.11 and Django 4.2 or later. The command line was the
 kernel's <code>commands/</code> subpackage, and moved here so the kernel carries no
 transport.</p>
 <h2 id="what-it-is-not">What it is not<a class="headerlink" href="#what-it-is-not" title="Permanent link">&para;</a></h2>
@@ -864,7 +864,11 @@ serves the registry above, and its <code>list-notes</code> lists only the shoppi
   every provider read the one value.</li>
 <li><strong>A withheld name is absent</strong>, so the callable's own default answers. One no call
   could do without is refused as declared.</li>
-<li><strong>Neither has an option.</strong> Both are missing from <code>--help</code>, from the line naming what
+<li><strong>A withheld name may be the path of a field inside a parameter</strong>: <code>address.secret</code> in
+  an object, <code>lines.secret</code> in every element of a list. The parameter keeps its option,
+  and the field is dropped from the JSON it is sent. <code>--help</code> shows no default that holds
+  the field, not even the rest of it.</li>
+<li><strong>A bound or withheld parameter has no option.</strong> Both are missing from <code>--help</code>, from the line naming what
   a command line cannot send, and from the <a href="tui/"><code>--tui</code> screens</a>. A name withheld
   no longer clashes with one of the command's own options.</li>
 <li><strong>The binding is the command's, not the spec's.</strong> The same spec under another
@@ -935,7 +939,8 @@ stays <code>(required)</code>.</p>
   is annotated to answer, since a value sent for it would be dropped, and a
   <code>reflected</code> read named like a seed <code>pool_seeds</code> registers, since the seed
   fills it and dispatch refuses an argument of its name.</li>
-<li><strong>A name in the command's <a href="#server-arguments"><code>server_arguments</code></a></strong>, bound or withheld.</li>
+<li><strong>A name in the command's <a href="#server-arguments"><code>server_arguments</code></a></strong>, bound or withheld. A
+  withheld path takes a field out of its parameter, which keeps its option.</li>
 <li><strong>A file</strong>, or an array of files: no text on a command line is a file's
   bytes. The subcommand's help names them, and a spec that requires one cannot
   be run from the command line.</li>
@@ -1412,10 +1417,10 @@ or compare <code>call_context["transport"] == "cli"</code> with nothing imported
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "search.highlight", "search.suggest", "content.code.copy", "content.code.annotate", "content.action.edit", "toc.follow"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
