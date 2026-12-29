@@ -62,7 +62,9 @@ dependencies = [
     # and ``ConflictingArguments`` to ``REFUSALS``.
     # 0.50.0 has ``Impersonating``, which --impersonator dispatches.
     # 0.51.0 rewords the end of ``check_seeds``' refusal, which the tests and docs quote.
-    "django-service-specs>=0.51.0",
+    # 0.53.0 lets ``ServerArguments.withheld`` name a field inside a parameter by its path,
+    # which ``--help`` and the ``--tui`` screens leave out.
+    "django-service-specs>=0.53.0",
 ]
 
 [project.optional-dependencies]

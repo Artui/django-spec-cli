@@ -91,8 +91,11 @@ class SpecCommand(BaseCommand):
       name in ``values`` reaches the spec as the value there, whatever was
       sent, and satisfies a required parameter; one in ``withheld`` is absent,
       so the callable's own default answers. Neither is in ``--help`` or on
-      the ``--tui`` screens, and typing one is a usage error. A key naming no
-      registry entry is refused with the command, as ``ImproperlyConfigured``.
+      the ``--tui`` screens, and typing one is a usage error. A path in
+      ``withheld``, such as ``address.secret``, takes that field alone: its
+      parameter keeps the option, and ``--help`` shows no default holding the
+      field. A key naming no registry entry is refused with the command, as
+      ``ImproperlyConfigured``.
     - **``--as-user`` is required.** Its value goes through
       [`resolve_as_user`][django_spec_cli.spec_command.SpecCommand.resolve_as_user],
       and the user it returns is the principal ``dispatch`` runs the spec

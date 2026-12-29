@@ -27,7 +27,7 @@ pip install django-spec-cli
 ```
 
 It installs [`django-service-specs`](https://artui.github.io/django-service-specs/), the kernel whose specs it serves,
-from 0.51.0, on Python 3.11 and Django 4.2 or later. The command line was the
+from 0.53.0, on Python 3.11 and Django 4.2 or later. The command line was the
 kernel's `commands/` subpackage, and moved here so the kernel carries no
 transport.
 
@@ -91,7 +91,11 @@ manage.py shopping: error: unrecognized arguments: --search draft
   every provider read the one value.
 - **A withheld name is absent**, so the callable's own default answers. One no call
   could do without is refused as declared.
-- **Neither has an option.** Both are missing from `--help`, from the line naming what
+- **A withheld name may be the path of a field inside a parameter**: `address.secret` in
+  an object, `lines.secret` in every element of a list. The parameter keeps its option,
+  and the field is dropped from the JSON it is sent. `--help` shows no default that holds
+  the field, not even the rest of it.
+- **A bound or withheld parameter has no option.** Both are missing from `--help`, from the line naming what
   a command line cannot send, and from the [`--tui` screens](tui.md). A name withheld
   no longer clashes with one of the command's own options.
 - **The binding is the command's, not the spec's.** The same spec under another
@@ -170,7 +174,8 @@ Some parameters have no option:
   is annotated to answer, since a value sent for it would be dropped, and a
   `reflected` read named like a seed `pool_seeds` registers, since the seed
   fills it and dispatch refuses an argument of its name.
-- **A name in the command's [`server_arguments`](#server-arguments)**, bound or withheld.
+- **A name in the command's [`server_arguments`](#server-arguments)**, bound or withheld. A
+  withheld path takes a field out of its parameter, which keeps its option.
 - **A file**, or an array of files: no text on a command line is a file's
   bytes. The subcommand's help names them, and a spec that requires one cannot
   be run from the command line.
