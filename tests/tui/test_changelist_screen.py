@@ -27,6 +27,7 @@ from django_service_specs import (
     ServerArguments,
     ServiceError,
     ServiceSpec,
+    SpecLink,
     SpecRegistry,
     Unrestricted,
 )
@@ -483,6 +484,46 @@ def _actions(app: Any) -> list[tuple[str, bool]]:
     return [(option.prompt.plain, option.disabled) for option in shown]
 
 
+@dataclass
+class Address:
+    city: str
+    secret: str
+
+
+@dataclass
+class Delivery:
+    id: Annotated[int, FieldMarking.handle()]
+    address: Address
+
+
+def _delivery() -> Note:
+    # A row whose affordances are answered is a model instance or a mapping, never a dataclass.
+    row = Note(pk=1)
+    row.address = Address("Riga", "hunter2")
+    return row
+
+
+def _deliveries() -> SpecRegistry:
+    """A list whose rows hand their whole address, a secret field included, to an action."""
+    inside = Parameters.of(Parameter("city", "string"), Parameter("secret", "string"))
+    deliver = ServiceSpec(
+        service=lambda *, address: address,
+        permissions=[Unrestricted()],
+        reads=Parameters.of(Parameter("address", "object", fields=inside, required=True)),
+    )
+    listed = SelectorSpec(
+        kind=SelectorKind.LIST,
+        selector=lambda: [_delivery()],
+        permissions=[Unrestricted()],
+        presenter=DataclassPresenter(Delivery),
+        affordances={"deliver": SpecLink(deliver, arguments={"address": "address"})},
+    )
+    held = SpecRegistry()
+    held.register("deliveries", listed)
+    held.register("deliver", deliver)
+    return held
+
+
 async def _act(pilot: Pilot[None], screen: ChangelistScreen, *keys: str) -> SpecFormScreen:
     await _press(pilot, screen, *keys, "a", "enter")
     form = pilot.app.screen
@@ -557,6 +598,17 @@ class TestRowActions:
             assert not form.query("#field-pk, #field-note")
             await _run(pilot, form, screen)
             assert _titles(screen)[:2] == ["Note 0", "Note 1 bound"]
+
+    async def test_a_row_s_value_is_shown_and_sent_without_a_withheld_field_inside_it(
+        self, owner: Any
+    ) -> None:
+        bindings = {"deliver": ServerArguments(withheld=frozenset({"address.secret"}))}
+        app = app_over(_deliveries(), owner, server_arguments=bindings)
+        async with app.run_test() as pilot:
+            screen = await _open(app, pilot, "deliveries")
+            form = await _act(pilot, screen)
+            assert form.query_one("#field-address", Input).value == '{"city":"Riga"}'
+            assert form.bound == {"address": {"city": "Riga"}}
 
     async def test_an_action_s_form_names_an_impersonation_s_actor(
         self, owner: Any, django_user_model: Any, settings: Any

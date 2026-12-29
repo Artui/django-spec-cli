@@ -73,7 +73,8 @@ text area with one value per line for an array, and a text field otherwise.
 
 - **A name in the command's [`server_arguments`](index.md#server-arguments) has no field**,
   on the form or in a changelist's filter bar. A bound value is sent with every run, and
-  outranks one a row's action binds.
+  outranks one a row's action binds. A withheld path, such as `address.secret`, takes that
+  field out of the value a row fills in.
 - **A field left untouched sends nothing**, as an option left off the command line, so
   a default applies. A switch starts at its declared default and is sent once it has been
   toggled; a required one is always sent, as it reads.

@@ -28,7 +28,7 @@ from textual.widgets import Footer, Header, Input, Select, Static, Switch, TextA
 from textual.worker import Worker, WorkerFailed
 
 from django_spec_cli.argv.describe_parameters import describe_parameters
-from django_spec_cli.argv.utils import call_context, sendable, spec_summary
+from django_spec_cli.argv.utils import call_context, sendable, spec_summary, without_withheld
 from django_spec_cli.render.refusal_text import refusal_text
 from django_spec_cli.render.render_result import render_result
 from django_spec_cli.tui.parameter_fields import ParameterFields
@@ -64,12 +64,11 @@ class SpecFormScreen(Screen[None]):
     ) -> None:
         super().__init__()
         self.subcommand = subcommand
-        # The server's names outrank a row's, and a row's value for one must not refuse the form.
-        owned = server_arguments.names() if server_arguments is not None else frozenset()
-        self.bound = {name: value for name, value in (bound or {}).items() if name not in owned}
         self._on_success = on_success
         self.entry = entry
         self.spec = kernel_spec(entry.spec)
+        # The server's names outrank a row's, and a row's value for one must not refuse the form.
+        self.bound = without_withheld(self.spec, bound or {}, server_arguments or ServerArguments())
         self.writes = not isinstance(self.spec, SelectorSpec)
         self.file = file_output(self.spec) is not None
         self.armed = False

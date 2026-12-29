@@ -2049,6 +2049,21 @@ def _bound_command(binding: ServerArguments = INVOICE_BINDING, **attributes: Any
     return command_over(registry, server_arguments={"list_invoices": binding}, **attributes)
 
 
+def _place_command(name: str, default: Any, withheld: str) -> SpecCommand:
+    """A command withholding ``withheld`` from ``name``, an object or a list of them."""
+    secret = Parameter("secret", "string")
+    geo = Parameter("geo", "object", fields=Parameters.of(Parameter("lat", "string"), secret))
+    inside = Parameters.of(Parameter("city", "string"), geo, secret)
+    shape: dict[str, Any] = (
+        {"type": "array", "items": inside}
+        if name == "lines"
+        else {"type": "object", "fields": inside}
+    )
+    spec = echo_spec(Parameter(name, required=True, default=default, **shape))
+    binding = ServerArguments(withheld=frozenset({withheld}))
+    return command_over(registry_of(place=spec), server_arguments={"place": binding})
+
+
 class TestServerArguments:
     def test_a_bound_value_reaches_the_callable_and_is_not_asked_for(self, owner: Any) -> None:
         out = run(
@@ -2087,6 +2102,48 @@ class TestServerArguments:
         # Withheld, ``json`` claims no option; offered, it is refused as the command's own.
         with pytest.raises(ImproperlyConfigured, match="the option '--json' is the command's"):
             help_of(capsys, command=_bound_command(ServerArguments(values={"sent": False})))
+
+    @pytest.mark.parametrize(
+        ("path", "default"),
+        [
+            ("address.secret", {"city": "Riga", "secret": "hunter2"}),
+            ("address.geo.secret", {"geo": {"lat": "57", "secret": "hunter2"}}),
+            ("lines.secret", [{"city": "Riga"}, {"city": "Oslo", "secret": "hunter2"}]),
+            ("lines.geo.secret", ({"geo": {"secret": "hunter2"}},)),
+        ],
+        ids=["object", "deeper", "list", "through-a-list"],
+    )
+    def test_help_shows_no_default_holding_a_withheld_field(
+        self, path: str, default: Any, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        name = path.partition(".")[0]
+        command = _place_command(name, default, path)
+        help_text = help_of(capsys, "place", command=command)
+        assert f"--{name} JSON" in help_text
+        assert "secret" not in help_text
+        assert "hunter2" not in help_text
+        assert "default:" not in help_text
+        # The parameter still declares one, so leaving it out is no mistake.
+        assert "required" not in help_text
+
+    @pytest.mark.parametrize(
+        ("default", "shown"),
+        [({"city": "Riga"}, '{"city": "Riga"}'), ({1: "one"}, '{"1": "one"}')],
+        ids=["without-the-field", "one-the-schema-does-not-state"],
+    )
+    def test_help_shows_a_default_that_does_not_hold_the_withheld_field(
+        self, default: Any, shown: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        command = _place_command("address", default, "address.secret")
+        assert f"default: {shown}" in " ".join(help_of(capsys, "place", command=command).split())
+
+    def test_a_withheld_field_the_caller_sends_does_not_reach_the_callable(
+        self, owner: Any
+    ) -> None:
+        command = _place_command("address", {"city": "Riga"}, "address.secret")
+        sent = '{"city": "Oslo", "secret": "mine"}'
+        out = run("place", "--as-user", str(owner.pk), "--address", sent, command=command)
+        assert lines(out) == [{"address": {"city": "Oslo"}}]
 
     def test_the_epilog_does_not_name_a_withheld_file(
         self, capsys: pytest.CaptureFixture[str]
